@@ -4,77 +4,58 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#f6f3eb">
-<title>Locky · Tu compañero emocional</title>
+<title>Locky · Tu compañero de voz</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<aside class="sidebar">
-  <a class="brand" href="#inicio"><span class="brand-icon">🐾</span> Locky</a>
-  <p class="side-label">TU ESPACIO</p>
-  <nav aria-label="Navegación principal">
-    <button class="nav active" data-view="inicio"><span>⌂</span> Inicio</button>
-    <button class="nav" data-view="registro"><span>♡</span> Mi registro</button>
-    <button class="nav" data-view="respirar"><span>◌</span> Respirar</button>
-    <button class="nav" data-view="apoyo"><span>✧</span> Buscar apoyo</button>
-  </nav>
-  <div class="side-note"><b>Un paso a la vez</b><p>Un espacio para cuidarte con calma.</p></div>
-</aside>
-<main>
-<header><div><span class="eyebrow">TU ESPACIO PERSONAL</span><h1>Hola, qué bueno verte.</h1></div><div class="date" id="date"></div></header>
-<section id="inicio" class="view">
-  <div class="hero">
-    <div class="hero-copy"><span class="pill">✦ &nbsp; TU COMPAÑERO</span><h2>Conoce a Locky</h2><p>Un pequeño golden que te acompaña a tu ritmo. Podemos conversar, respirar o simplemente tomar una pausa.</p><button class="primary" id="focus-chat">Conversar con Locky <span>→</span></button></div>
-    <div class="dog-art" aria-label="Ilustración de un cachorro golden retriever">
-    <svg viewBox="0 0 360 300" role="img" aria-label="Cachorro golden retriever sentado">
+<main class="room">
+  <div class="wordmark" aria-label="Locky">Locky <span>✦</span></div>
+  <div class="stage" id="stage"><svg viewBox="0 0 360 300" role="img" aria-label="Cachorro golden retriever sentado">
       <defs>
         <linearGradient id="fur" x2=".8" y2="1"><stop stop-color="#f8ce79"/><stop offset="1" stop-color="#d98b36"/></linearGradient>
         <linearGradient id="lightfur" x2=".8" y2="1"><stop stop-color="#ffe2a1"/><stop offset="1" stop-color="#eeb657"/></linearGradient>
+      <radialGradient id="halo" cx=".35" cy=".25" r=".8"><stop stop-color="#fff3d4"/><stop offset=".65" stop-color="#eacb8e"/><stop offset="1" stop-color="#c59b5c"/></radialGradient>
+        <radialGradient id="face" cx=".32" cy=".23" r=".83"><stop stop-color="#ffe9ad"/><stop offset=".43" stop-color="#f8cb77"/><stop offset=".8" stop-color="#dfa049"/><stop offset="1" stop-color="#bd7831"/></radialGradient>
+        <linearGradient id="metal" x1="0" y1="0" x2=".2" y2="1"><stop stop-color="#b6cebd"/><stop offset=".25" stop-color="#73947f"/><stop offset=".52" stop-color="#405f50"/><stop offset=".8" stop-color="#829e89"/><stop offset="1" stop-color="#344b41"/></linearGradient>
+        <radialGradient id="iris" cx=".32" cy=".25"><stop stop-color="#9c7548"/><stop offset=".65" stop-color="#523722"/><stop offset="1" stop-color="#30231a"/></radialGradient>
       </defs>
-      <circle cx="185" cy="145" r="127" fill="#f3d9a8"/>
+      <circle cx="185" cy="145" r="127" fill="url(#halo)"/>
       <path d="M66 107l3-10 3 10 10 3-10 3-3 10-3-10-10-3zm220 23 3-8 3 8 8 3-8 3-3 8-3-8-8-3z" fill="#fff5da"/>
       <ellipse cx="187" cy="275" rx="105" ry="13" fill="#d9ad68" opacity=".46"/>
-      <path d="M235 225q53 9 48-31 31 39-33 58z" fill="url(#fur)"/>
+      <path class="tail" d="M235 225q53 9 48-31 31 39-33 58z" fill="url(#fur)"/>
       <path d="M135 179q-23 23-26 65-2 29 28 31h93q28-3 22-33-6-44-31-65z" fill="url(#fur)"/>
       <path d="M152 190q-11 38 3 69h59q15-37-4-70z" fill="#ffe1a0"/>
       <path d="M131 225q-11 21-10 40 1 13 24 13 19 0 19-12l-3-32m53-1-1 35q2 12 23 10 22-2 22-14-2-26-14-43" fill="url(#lightfur)" stroke="#d99a45" stroke-width="2"/>
       <path d="M128 266l3 8m8-10 3 10m84-10-1 10m10-9 1 9" fill="none" stroke="#cf9141" stroke-width="2" stroke-linecap="round"/>
-      <path d="M116 94q-22 8-29 48-5 34 15 44 14 5 28-17l15-63z" fill="#bd722a"/>
+      <g class="head"><path d="M116 94q-22 8-29 48-5 34 15 44 14 5 28-17l15-63z" fill="#bd722a"/>
       <path d="M233 93q26 7 36 49 9 33-10 43-16 7-30-18l-17-60z" fill="#bd722a"/>
       <path d="M116 99q-16 15-22 49-4 25 8 30 12 4 22-23m114-54q15 18 23 49 5 22-4 28-12 5-24-24" fill="#db9140"/>
-      <path d="M115 113q0-42 34-56 24-11 51-6 44 6 46 55l-3 41q-3 39-55 49-53 3-70-36z" fill="url(#lightfur)"/>
+      <path d="M115 113q0-42 34-56 24-11 51-6 44 6 46 55l-3 41q-3 39-55 49-53 3-70-36z" fill="url(#face)"/>
       <path d="M148 60q11-17 25-13l-6 8q18-13 31-7l-6 8" fill="#f4c46c"/>
-      <ellipse cx="146" cy="124" rx="10" ry="13" fill="#59371f"/><ellipse cx="214" cy="124" rx="10" ry="13" fill="#59371f"/>
+      <g class="eyes"><ellipse cx="146" cy="124" rx="10" ry="13" fill="url(#iris)"/><ellipse cx="214" cy="124" rx="10" ry="13" fill="url(#iris)"/>
       <circle cx="143" cy="120" r="3.5" fill="#fff5df"/><circle cx="211" cy="120" r="3.5" fill="#fff5df"/>
-      <path d="M135 105q9-8 18-3m51 0q11-4 18 4" fill="none" stroke="#c78a3b" stroke-width="4" stroke-linecap="round"/>
+      </g><path d="M135 105q9-8 18-3m51 0q11-4 18 4" fill="none" stroke="#c78a3b" stroke-width="4" stroke-linecap="round"/>
       <ellipse cx="180" cy="153" rx="36" ry="26" fill="#ffe4ab"/>
       <path d="M164 142q1-8 16-8t16 8q-1 9-16 14-14-5-16-14" fill="#513624"/>
       <ellipse cx="175" cy="140" rx="7" ry="3" fill="#785640"/>
       <path d="M180 155v8q-10 12-20 1m20-1q10 12 21 0" fill="none" stroke="#80512c" stroke-width="3" stroke-linecap="round"/>
-      <path d="M158 189q23 10 51-1l-2 9q-25 11-49 0z" fill="#688a78"/>
-      <circle cx="184" cy="202" r="8" fill="#d69a42" stroke="#fff1bc" stroke-width="2"/>
-    </svg>
+      <ellipse class="mouth" cx="180" cy="169" rx="10" ry="5" fill="#75482b"/><g class="sensor"><circle cx="105" cy="144" r="7" fill="#688a78" stroke="#f4d18e" stroke-width="2"/><circle cx="105" cy="144" r="2.5" fill="#c7f5de"/></g></g><path d="M158 189q23 10 51-1l-2 9q-25 11-49 0z" fill="url(#metal)" stroke="#4c6856" stroke-width="1.5"/>
+      <path d="M163 193l3 5m8-3 1 5m22-6-1 5" stroke="#bce3c8" stroke-width="2" stroke-linecap="round"/><circle cx="184" cy="202" r="8" fill="#d69a42" stroke="#fff1bc" stroke-width="2"/>
+    </svg></div>
+  <div class="conversation">
+    <p class="status" id="status"><span class="dot"></span> <span id="status-text">Listo para acompañarte</span></p>
+    <h1 id="prompt" aria-live="polite">Hola, soy Locky.</h1>
+    <p id="hint">Activa la conversación y te hablaré con mi voz.</p>
+    <div class="controls">
+      <button id="toggle" class="primary"><span aria-hidden="true">🎙</span> <span id="toggle-text">Hablar con Locky</span></button>
+      <button id="repeat" class="secondary" aria-label="Repetir la pregunta" title="Repetir la pregunta">↻</button>
     </div>
+    <p id="notice" role="status">El navegador solicitará acceso al micrófono. El reconocimiento puede enviar tu voz a su proveedor.</p>
+    <details id="fallback"><summary>Alternativa de texto</summary>
+      <form id="text-form"><label for="text-input">Escribe tu respuesta</label><div class="text-row"><input id="text-input" maxlength="1200" autocomplete="off" required><button>Enviar</button></div></form>
+    </details>
   </div>
-  <div class="section-title"><div><span class="eyebrow">A TU RITMO</span><h2>¿Qué necesitas hoy?</h2></div></div>
-  <div class="quick-grid">
-    <button class="quick" data-go="registro"><span class="tile-icon peach">♡</span><b>Registrar emoción</b><small>Reconoce cómo te sientes.</small><em>→</em></button>
-    <button class="quick" data-go="respirar"><span class="tile-icon sage">◌</span><b>Respirar juntos</b><small>Haz una pausa guiada.</small><em>→</em></button>
-    <button class="quick" data-go="apoyo"><span class="tile-icon lilac">✧</span><b>Buscar apoyo</b><small>Conecta con ayuda humana.</small><em>→</em></button>
-  </div>
-  <section class="chat panel"><div class="chat-head"><span class="avatar">🐶</span><div><h2>Conversación con Locky</h2><small>Guía de acompañamiento</small></div></div>
-    <div id="messages" class="messages" aria-live="polite"><div class="bubble">¡Hola! 🐾 ¿Cómo te encuentras hoy? Puedes contarme lo que quieras, a tu ritmo.</div></div>
-    <form id="chat-form"><label class="sr" for="chat-input">Tu mensaje</label><input id="chat-input" placeholder="Escribe cómo te sientes…" maxlength="1200" autocomplete="off" required><button class="primary" type="submit">Enviar →</button></form>
-    <small class="muted">Respuestas guiadas locales. Locky no sustituye a un profesional.</small>
-  </section>
-</section>
-<section id="registro" class="view" hidden>
-  <div class="panel"><span class="eyebrow">MI REGISTRO</span><h2>¿Cómo te sientes?</h2><p>Elige la emoción que más se acerque a este momento.</p>
-  <form id="mood-form"><div id="moods" class="moods"></div><label for="note">Una nota opcional</label><textarea id="note" maxlength="1500" placeholder="¿Qué pasó hoy?"></textarea><button class="primary">Guardar registro</button></form><p id="saved" role="status"></p></div>
-  <div class="panel"><h2>Mis registros</h2><p class="muted">Se guardan únicamente en este navegador.</p><div id="history"></div><button id="clear" class="secondary">Borrar mis registros</button></div>
-</section>
-<section id="respirar" class="view" hidden><div class="panel breath-panel"><span class="eyebrow">PAUSA GUIADA</span><h2>Respira con Locky</h2><p>Respira suavemente. Si te incomoda o te mareas, detente y vuelve a tu respiración natural.</p><div class="breath-circle" id="breath-circle"><span id="breath-text">Preparado</span></div><p id="breath-count" aria-live="polite">A tu propio ritmo.</p><button class="primary" id="breath-start">Comenzar</button></div></section>
-<section id="apoyo" class="view" hidden><div class="panel"><span class="eyebrow">APOYO HUMANO</span><h2>No tienes que hacerlo a solas</h2><p>Si necesitas apoyo, considera hablar con alguien de confianza o con un profesional de salud mental.</p><h3>Si estás en peligro inmediato</h3><p>Contacta a los servicios de emergencia de tu país o acude a urgencias. Si puedes, quédate con alguien de confianza.</p><a class="primary link" href="https://findahelpline.com/" target="_blank" rel="noopener noreferrer">Encontrar una línea de ayuda ↗</a></div></section>
-<footer>Locky · Bienestar emocional · Esta herramienta no ofrece diagnóstico ni atención de emergencia.</footer>
+  <p class="footnote">Locky acompaña tu bienestar. No sustituye a un profesional de salud mental.</p>
 </main>
 <script src="app.js"></script>
 </body></html>
