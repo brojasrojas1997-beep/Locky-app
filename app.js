@@ -1,115 +1,170 @@
 const $ = id => document.getElementById(id);
-const views = ["inicio", "registro", "respirar", "apoyo"];
-let timer = null;
-function stopBreathing() {
-  if (timer !== null) clearInterval(timer);
-  timer = null;
-  $("breath-circle").className = "breath-circle";
-  $("breath-text").textContent = "Preparado";
-  $("breath-count").textContent = "A tu propio ritmo.";
-  $("breath-start").textContent = "Comenzar";
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+const synth = window.speechSynthesis;
+let enabled = false, speaking = false, listening = false, recognition = null;
+let current = "welcome", lastPrompt = "Hola, soy Locky. ¿Cómo te sientes hoy?";
+let generation = 0, restart = null, breathTimer = null;
+const normalize = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+function state(label, mode = "") {
+  $("status-text").textContent = label;
+  $("stage").className = "stage" + (mode ? " " + mode : "");
 }
-function show(view) {
-  if (!views.includes(view)) return;
-  if (view !== "respirar") stopBreathing();
-  views.forEach(name => { $(name).hidden = name !== view; });
-  document.querySelectorAll(".nav").forEach(button => {
-    const active = button.dataset.view === view;
-    button.classList.toggle("active", active);
-    if (active) button.setAttribute("aria-current", "page");
-    else button.removeAttribute("aria-current");
-  });
-  const heading = {inicio:"Hola, qué bueno verte.",registro:"Tu registro emocional",respirar:"Una pausa para ti",apoyo:"Buscar apoyo"};
-  document.querySelector("h1").textContent = heading[view];
-  history.replaceState(null, "", "#" + view);
-  window.scrollTo(0, 0);
+function clearRestart() { clearTimeout(restart); restart = null; }
+function listen() {
+  if (!enabled || speaking || listening || !recognition) return;
+  try { recognition.start(); }
+  catch { if (enabled) restart = setTimeout(listen, 500); }
 }
-document.querySelectorAll("[data-view], [data-go]").forEach(button => button.addEventListener("click", () => show(button.dataset.view || button.dataset.go)));
-document.querySelector(".brand").addEventListener("click", event => { event.preventDefault(); show("inicio"); });
-$("focus-chat").addEventListener("click", () => { document.querySelector(".chat").scrollIntoView({behavior:"smooth"}); $("chat-input").focus({preventScroll:true}); });
-$("date").textContent = new Intl.DateTimeFormat("es", {weekday:"long", day:"numeric", month:"long"}).format(new Date());
-const moodList = ["😌 En calma", "🙂 Bien", "😐 Neutral", "😔 Triste", "😟 Ansioso", "😣 Abrumado"];
-moodList.forEach((mood, index) => {
-  const label = document.createElement("label");
-  const radio = document.createElement("input");
-  radio.type = "radio"; radio.name = "mood"; radio.value = mood; radio.required = true;
-  label.append(radio, " " + mood); $("moods").append(label);
-});
-const storageKey = "locky.moods.v1";
-let entries = [];
-try {
-  const saved = JSON.parse(localStorage.getItem(storageKey) || "[]");
-  if (Array.isArray(saved)) entries = saved.filter(item => item && typeof item.mood === "string" && typeof item.date === "string" && typeof item.note === "string");
-} catch { $("saved").textContent = "No se pudieron leer los registros guardados."; }
-function persist() {
-  try { localStorage.setItem(storageKey, JSON.stringify(entries)); return true; }
-  catch { $("saved").textContent = "No se pudo guardar en este navegador."; return false; }
-}
-function renderHistory() {
-  $("history").replaceChildren();
-  if (!entries.length) { $("history").textContent = "Todavía no tienes registros."; return; }
-  entries.forEach(entry => {
-    const row = document.createElement("div"); row.className = "entry";
-    const title = document.createElement("b");
-    const date = new Date(entry.date);
-    title.textContent = entry.mood + " · " + (Number.isNaN(date.getTime()) ? "Fecha desconocida" : date.toLocaleString("es"));
-    row.append(title);
-    if (entry.note) { const note = document.createElement("div"); note.textContent = entry.note; row.append(note); }
-    $("history").append(row);
-  });
-}
-$("mood-form").addEventListener("submit", event => {
-  event.preventDefault();
-  const mood = new FormData(event.currentTarget).get("mood");
-  if (!mood) return;
-  entries.unshift({mood, note:$("note").value.trim(), date:new Date().toISOString()});
-  if (persist()) { $("saved").textContent = "Registro guardado."; event.currentTarget.reset(); }
-  else entries.shift();
-  renderHistory();
-});
-$("clear").addEventListener("click", () => {
-  if (!entries.length || !confirm("¿Quieres borrar todos tus registros de este navegador?")) return;
-  const previous = entries; entries = [];
-  if (persist()) $("saved").textContent = "Registros borrados.";
-  else entries = previous;
-  renderHistory();
-});
-function message(text, user = false) {
-  const bubble = document.createElement("div"); bubble.className = "bubble" + (user ? " user" : "");
-  bubble.textContent = text; $("messages").append(bubble); $("messages").scrollTop = $("messages").scrollHeight;
-}
-function reply(text) {
-  const t = text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-  if (/suicid|matarme|hacerme dano|quitarme la vida|no quiero vivir|autolesion/.test(t))
-    return "Siento que estés pasando por esto. Si podrías hacerte daño pronto, llama a emergencias de tu país o ve a urgencias. Si puedes, contacta ahora a alguien de confianza y quédate con esa persona. En «Buscar apoyo» encontrarás recursos humanos.";
-  if (/ansios|ansiedad|panico|nervios|estres/.test(t))
-    return "Suena difícil sentir tanta inquietud. Si te sirve, apoya los pies en el suelo y observa lo que te rodea. También puedes probar la pausa de «Respirar». ¿Qué está pasando ahora?";
-  if (/triste|deprim|llor|vacio|solo|sola/.test(t))
-    return "Gracias por contármelo. Lo que sientes merece atención. ¿Hay alguien de confianza con quien puedas hablar hoy? Si quieres, puedes escribir una nota en tu registro.";
-  if (/cansad|agotad|dormir|insomnio/.test(t))
-    return "Parece que necesitas descanso. Quizá puedas elegir una tarea pequeña y darte permiso para hacer una pausa. ¿Qué te ayudaría a descansar un poco?";
-  if (/bien|feliz|alegr|calma/.test(t))
-    return "Me alegra que tengas ese momento. Si quieres, anota qué te ayudó a sentirte así en tu registro.";
-  return "Gracias por compartirlo conmigo. Podemos ir despacio. ¿Qué emoción se acerca más a lo que estás sintiendo ahora?";
-}
-$("chat-form").addEventListener("submit", event => {
-  event.preventDefault();
-  const text = $("chat-input").value.trim();
-  if (!text) return;
-  message(text, true); $("chat-input").value = ""; message(reply(text));
-});
-$("breath-start").addEventListener("click", () => {
-  if (timer !== null) { stopBreathing(); return; }
-  let elapsed = 0;
-  function phase() {
-    const inhale = elapsed % 8 < 4;
-    $("breath-circle").className = "breath-circle " + (inhale ? "inhale" : "exhale");
-    $("breath-text").textContent = inhale ? "Inhala" : "Exhala";
-    $("breath-count").textContent = "Respira con suavidad · " + (4 - elapsed % 4) + " s";
-    elapsed++;
+function say(text) {
+  lastPrompt = text;
+  $("prompt").textContent = text;
+  $("hint").textContent = "";
+  clearRestart();
+  const token = ++generation;
+  if (recognition && listening) { try { recognition.abort(); } catch {} }
+  if (synth) synth.cancel();
+  speaking = false;
+  if (!enabled || !synth || !window.SpeechSynthesisUtterance) {
+    state(enabled && recognition ? "Escuchando" : "Listo", enabled && recognition ? "listening" : "");
+    if (enabled) restart = setTimeout(listen, 400);
+    return;
   }
-  phase(); timer = setInterval(phase, 1000); $("breath-start").textContent = "Detener";
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = "es-ES"; utterance.rate = 0.9; utterance.pitch = 1.08;
+  const voices = synth.getVoices();
+  const voice = voices.find(v => /^es[-_]/i.test(v.lang) && v.localService) || voices.find(v => /^es/i.test(v.lang));
+  if (voice) utterance.voice = voice;
+  speaking = true; state("Locky está hablando", "speaking");
+  const finish = () => {
+    if (token !== generation) return;
+    speaking = false;
+    state(enabled && recognition ? "Te escucho" : "Listo", enabled && recognition ? "listening" : "");
+    if (enabled) restart = setTimeout(listen, 450);
+  };
+  utterance.onend = finish; utterance.onerror = finish;
+  synth.speak(utterance);
+}
+function stop() {
+  enabled = false; speaking = false; generation++;
+  clearRestart(); clearInterval(breathTimer); breathTimer = null;
+  if (synth) synth.cancel();
+  if (recognition) { try { recognition.abort(); } catch {} }
+  listening = false;
+  $("toggle-text").textContent = "Hablar con Locky";
+  $("notice").textContent = "Micrófono detenido.";
+  state("En pausa");
+}
+if (Recognition) {
+  recognition = new Recognition();
+  recognition.lang = "es-ES"; recognition.continuous = false; recognition.interimResults = false;
+  recognition.onstart = () => {
+    listening = true;
+    if (!enabled || speaking) { try { recognition.abort(); } catch {} return; }
+    state("Te escucho", "listening");
+    $("notice").textContent = "Habla cuando quieras. Di «pausa» para detener el micrófono.";
+  };
+  recognition.onresult = event => {
+    if (!enabled || speaking) return;
+    const result = event.results[event.resultIndex];
+    if (result && result.isFinal) respond(result[0].transcript);
+  };
+  recognition.onerror = event => {
+    if (["not-allowed","service-not-allowed","audio-capture"].includes(event.error)) {
+      stop(); state("Micrófono no disponible");
+      $("notice").textContent = "Revisa el permiso del micrófono o usa la alternativa de texto.";
+      $("fallback").open = true;
+    } else if (event.error === "network") {
+      stop(); state("Voz no disponible");
+      $("notice").textContent = "El reconocimiento de voz necesita conexión en este navegador.";
+      $("fallback").open = true;
+    }
+  };
+  recognition.onend = () => {
+    listening = false;
+    if (enabled && !speaking) { clearRestart(); restart = setTimeout(listen, 500); }
+  };
+}
+function askWelcome() {
+  current = "mood";
+  say("Hola, soy Locky. ¿Cómo te sientes hoy? Puedes decir tranquilo, triste, ansioso o lo que te salga.");
+}
+function respond(raw) {
+  const t = normalize(raw.trim());
+  if (!t) return;
+  if (/^(pausa|detente|para|parar|silencio|adios)$/.test(t)) { stop(); $("prompt").textContent = "Tomamos una pausa."; return; }
+  if (/^(repite|repetir|otra vez)$/.test(t)) { say(lastPrompt); return; }
+  if (/suicid|matarme|hacerme dano|quitarme la vida|no quiero vivir|autolesion/.test(t)) {
+    current = "support";
+    say("Siento que estés pasando por esto. Si estás en peligro inmediato, llama a emergencias de tu país o acude a urgencias. Contacta ahora a alguien de confianza si puedes. ¿Puedes estar con alguien en este momento?");
+    return;
+  }
+  if (/respirar|respiracion|ansiedad|ansioso|panico|nervios/.test(t) && current !== "breathing") {
+    current = "breath-offer";
+    say("Podemos hacer una pausa de respiración suave. ¿Quieres probar conmigo? Di sí o no.");
+    return;
+  }
+  if (current === "breath-offer") {
+    if (/\b(si|vale|claro|quiero|ok)\b/.test(t)) {
+      current = "breathing"; breathSequence(); return;
+    }
+    current = "mood"; say("Está bien. ¿Qué te ayudaría más en este momento?"); return;
+  }
+  if (/ayuda|apoyo|profesional|terapeuta/.test(t)) {
+    current = "support";
+    say("Puede ayudarte hablar con una persona de confianza o un profesional de salud mental. Si estás en peligro inmediato, llama a emergencias de tu país. Puedes encontrar líneas de ayuda en find a helpline punto com. ¿Quieres seguir conversando?");
+    return;
+  }
+  if (current === "mood") {
+    current = "detail";
+    say("Gracias por contármelo. ¿Qué crees que ha influido en cómo te sientes hoy?");
+  } else if (current === "detail") {
+    current = "next";
+    say("Gracias por compartirlo. ¿Prefieres respirar conmigo, buscar apoyo o seguir conversando?");
+  } else if (current === "next") {
+    current = "detail";
+    say("Podemos seguir a tu ritmo. ¿Qué necesitas en este momento?");
+  } else {
+    current = "mood"; say("Te escucho. ¿Cómo te sientes ahora?");
+  }
+}
+function breathSequence() {
+  clearInterval(breathTimer);
+  let step = 0;
+  function next() {
+    if (current !== "breathing") { clearInterval(breathTimer); return; }
+    if (step >= 6) {
+      clearInterval(breathTimer); breathTimer = null; current = "next";
+      say("Terminamos la pausa. ¿Cómo te sientes ahora?"); return;
+    }
+    say(step % 2 === 0 ? "Inhala suavemente." : "Exhala despacio.");
+    step++;
+  }
+  next(); breathTimer = setInterval(next, 4000);
+}
+$("toggle").addEventListener("click", () => {
+  if (enabled) { stop(); return; }
+  enabled = true; $("toggle-text").textContent = "Detener voz";
+  if (!recognition) {
+    $("notice").textContent = "Este navegador no reconoce voz. Puedes responder por texto.";
+    $("fallback").open = true;
+  } else $("notice").textContent = "Permite el micrófono cuando tu navegador lo solicite.";
+  askWelcome();
 });
-renderHistory();
-show(views.includes(location.hash.slice(1)) ? location.hash.slice(1) : "inicio");
+$("repeat").addEventListener("click", () => {
+  if (!enabled) { enabled = true; $("toggle-text").textContent = "Detener voz"; }
+  say(lastPrompt);
+  if (!recognition) $("fallback").open = true;
+});
+$("text-form").addEventListener("submit", event => {
+  event.preventDefault();
+  const value = $("text-input").value.trim();
+  if (!value) return;
+  $("text-input").value = "";
+  respond(value);
+});
+if (!recognition) {
+  $("notice").textContent = "El reconocimiento de voz no está disponible en este navegador.";
+  $("fallback").open = true;
+}
+window.addEventListener("pagehide", stop);
 
