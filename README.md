@@ -1,20 +1,16 @@
 # Locky
 
-Compañero web de bienestar emocional con un cachorro golden animado.
+Pantalla de conversación por voz con un cachorro golden animado.
 
-## Uso
+## Usar
 
-Abre la web mediante HTTPS y pulsa «Hablar con Locky». Permite el acceso al micrófono cuando el navegador lo solicite. Locky hace preguntas en voz alta y escucha las respuestas.
+Abre la página publicada mediante HTTPS y pulsa «Hablar con Locky». Permite el micrófono cuando el navegador lo solicite. Locky pregunta en voz alta y escucha después de hablar. Puedes decir «repite» o «para».
 
-Puedes decir «repite», «pausa», «respirar» o «buscar apoyo». Hay una alternativa de texto si el reconocimiento de voz no está disponible.
+El reconocimiento y la síntesis dependen del navegador. Algunos proveedores procesan el audio de forma remota. La página no guarda la conversación. Si la voz no está disponible, se ofrece una alternativa de texto.
 
-## Compatibilidad y privacidad
+Las respuestas son guiadas mediante reglas locales. No hay un modelo de IA conectado. Locky no diagnostica ni presta atención de emergencia y puede omitir señales de crisis.
 
-La voz depende de las funciones de reconocimiento y síntesis del navegador. Algunos navegadores envían el audio a un proveedor remoto para reconocerlo. El sitio no guarda las conversaciones. La síntesis puede variar según las voces instaladas.
+## Editar
 
-## Alcance
-
-Las respuestas son guiadas mediante reglas locales. No hay un modelo de IA conectado. Locky no ofrece diagnóstico ni atención de emergencia y sus reglas pueden omitir señales de crisis. Ante peligro inmediato, contacta con los servicios de emergencia locales.
-
-El personaje es una ilustración vectorial original con animación de escucha, habla, parpadeo y cola.
+Edita `app.js`, `styles.css` o `locky.svg` y ejecuta `node build.js` para regenerar `index.html` y `voice.html`. Cada página contiene los recursos necesarios.
 
