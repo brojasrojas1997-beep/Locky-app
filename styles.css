@@ -29,3 +29,7 @@ body{background:radial-gradient(ellipse at 50% 37%,#496875 0%,#304957 40%,#182b3
 #local-help a{color:#ffe0a2;text-underline-offset:3px}
 .end-chat{background:transparent;color:#e5e9d8;box-shadow:none;padding:5px 12px;font-size:13px;text-decoration:underline}
 .end-chat:hover{background:#ffffff15}
+#voice-panel{border:1px solid #ffffff30;border-radius:16px;padding:12px 16px;max-width:440px;background:#1a303bc9}
+#voice-panel p{font-size:13px;line-height:1.5;margin:0 0 10px;color:#e5e9d8}
+#voice-action{font-size:14px;padding:10px 16px}
+.caption-visible{position:static;width:auto;height:auto;clip-path:none;overflow:visible;font-size:15px;line-height:1.5;color:#f7ecd7;max-width:430px;margin:0}

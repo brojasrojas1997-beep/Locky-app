@@ -1,22 +1,24 @@
-# Locky 3D local
+# Locky 3D
 
-Locky es un cachorro golden procedural con collar azul, ojos verdes y animación de escucha y habla. Todo el dibujo se genera localmente sin créditos ni servicios de imágenes.
+Compañero golden animado con conversación guiada por voz.
 
-## Abrir
+## Conversar
 
-Abre `index.html`. La página incluye el modelo WebGL, la imagen de respaldo y los controles de voz.
+Abre https://brojasrojas1997-beep.github.io/Locky-app/. Pulsa «Hablar con Locky», «Descargar y preparar voz» y después «Activar micrófono». Permite el micrófono cuando se solicite.
 
-Para usar el micrófono desde un origen local, con Node instalado ejecuta `node serve.js` desde esta carpeta y abre `http://127.0.0.1:4173`. Pulsa «Hablar con Locky» y permite el micrófono.
+El primer uso descarga Whisper Tiny y Transformers.js desde Hugging Face y jsDelivr. Puede tardar varios minutos y ocupar decenas de MB. La transcripción se realiza en el dispositivo. El audio permanece en memoria y no se guarda. La voz de salida depende del navegador.
 
-La voz depende del navegador. Algunos proveedores de reconocimiento pueden procesar el audio remotamente. Las respuestas son guiadas mediante reglas locales, sin modelo de IA conectado. Locky no sustituye a un profesional de salud mental.
+Si el navegador integrado no ofrece acceso al micrófono, abre la web en Chrome o Edge. También hay una alternativa de texto.
 
-## Archivos de diseño
+Las respuestas son guiadas mediante reglas locales. Locky no sustituye a un profesional de salud mental.
 
-- `locky.frag` y `webgl.js` dibujan y animan el personaje en 3D.
-- `render.js` genera `locky-3d.png` sin dependencias externas.
-- `locky.svg` es el respaldo vectorial.
-- `app.js` contiene la conversación guiada y `styles.css` el aspecto de la pantalla.
+## Desarrollo
 
-Después de editar el diseño, ejecuta `node render.js` y `node build.js` para regenerar las páginas autónomas `index.html` y `voice.html`.
+- app.js contiene la conversación guiada.
+- voice-local.js captura y segmenta el audio.
+- asr-worker.js transcribe con Whisper en un worker.
+- locky.frag y webgl.js dibujan el personaje.
+- render.js genera la imagen de respaldo.
+- build.js regenera index.html y voice.html.
 
-La versión publicada también puede abrirse en https://brojasrojas1997-beep.github.io/Locky-app/.
+Ejecuta node build.js después de editar los archivos. Las pruebas simuladas se ejecutan con node --test voice.test.js. Para servir la página localmente usa node serve.js.
