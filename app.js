@@ -1,61 +1,115 @@
 const el = id => document.getElementById(id);
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 const synth = window.speechSynthesis;
-let active = false, ready = false, speaking = false, listening = false;
-let recognition = null, retry = null, watchdog = null, breathTimer = null, turn = 0, topic = "mood";
+let active = false, speaking = false, listening = false, starting = false;
+let recognition = null, retry = null, watchdog = null, startTimer = null, breathTimer = null;
+let turn = 0, topic = "mood", greetingPending = false;
 const normalize = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 function display(label, mode = "") {
   el("status").textContent = label;
   el("stage").className = "stage" + (mode ? " " + mode : "");
 }
-function clearTimers() { clearTimeout(retry); clearTimeout(watchdog); }
+function clearTimers() {
+  clearTimeout(retry); clearTimeout(watchdog); clearTimeout(startTimer);
+}
 function stop() {
-  active = false; ready = false; speaking = false; listening = false; turn++;
+  active = false; speaking = false; listening = false; starting = false; turn++;
   clearTimers(); clearTimeout(breathTimer);
+  const old = recognition; recognition = null;
+  if (old) { try { old.abort(); } catch {} }
   if (synth) synth.cancel();
-  if (recognition) { try { recognition.abort(); } catch {} }
   el("toggle").setAttribute("aria-pressed", "false");
   el("toggle-label").textContent = "Hablar con Locky";
   display("Toca para conversar");
 }
+function fail(message) {
+  stop(); display(message);
+  el("fallback").hidden = false;
+  el("local-help").hidden = location.protocol !== "file:";
+}
 function scheduleListen() {
   clearTimeout(retry);
-  if (!active || !ready || speaking || listening || !recognition || topic === "breath") return;
-  retry = setTimeout(() => {
-    if (!active || !ready || speaking || listening) return;
-    try { recognition.start(); }
-    catch { display("No se pudo iniciar el micrófono. Intenta de nuevo."); stop(); }
-  }, 350);
+  if (!active || speaking || listening || starting || recognition || topic === "breath") return;
+  retry = setTimeout(beginListen, 450);
+}
+function beginListen() {
+  if (!active || speaking || listening || starting || recognition || topic === "breath") return;
+  if (!SpeechRecognition) { fail("Este navegador no ofrece reconocimiento de voz. Prueba Chrome o Edge en el equipo."); return; }
+  let rec;
+  try { rec = new SpeechRecognition(); } catch { fail("No se pudo iniciar el reconocimiento de voz."); return; }
+  recognition = rec; starting = true;
+  rec.lang = "es-ES"; rec.continuous = false; rec.interimResults = false;
+  rec.onstart = () => {
+    if (recognition !== rec || !active) return;
+    clearTimeout(startTimer); starting = false; listening = true;
+    if (greetingPending) {
+      greetingPending = false;
+      speak("Hola, soy Locky. ¿Cómo te sientes hoy?");
+    } else display("Te escucho. Puedes hablar ahora.", "listening");
+  };
+  rec.onresult = event => {
+    if (recognition !== rec || !active || speaking) return;
+    const result = event.results[event.resultIndex];
+    if (result && result.isFinal) respond(result[0].transcript);
+  };
+  rec.onerror = event => {
+    if (recognition !== rec || !active) return;
+    const errors = {
+      "not-allowed":"El navegador no permitió la escucha. Revisa el permiso del micrófono.",
+      "service-not-allowed":"El servicio de voz no está disponible en este navegador.",
+      "audio-capture":"No se encontró un micrófono disponible.",
+      "network":"El servicio de reconocimiento de voz no respondió.",
+      "language-not-supported":"El reconocimiento no admite español en este navegador."
+    };
+    if (errors[event.error]) { fail(errors[event.error]); return; }
+    if (event.error === "no-speech") display("No te oí. Intenta hablar de nuevo.", "listening");
+  };
+  rec.onend = () => {
+    if (recognition !== rec) return;
+    clearTimeout(startTimer); recognition = null; listening = false; starting = false;
+    scheduleListen();
+  };
+  display("Iniciando el micrófono…");
+  try {
+    rec.start();
+    startTimer = setTimeout(() => {
+      if (recognition === rec && starting) fail("El reconocimiento no inició. Abre Locky desde localhost o prueba otro navegador.");
+    }, 12000);
+  } catch { fail("No se pudo iniciar la escucha. Prueba desde localhost."); }
 }
 function speak(text) {
   const id = ++turn;
   el("caption").textContent = text;
-  if (recognition && listening) { try { recognition.abort(); } catch {} }
-  clearTimers();
+  clearTimeout(retry); clearTimeout(watchdog);
   if (!active || !synth || !window.SpeechSynthesisUtterance) {
-    speaking = false;
-    display("La voz de salida no está disponible.");
-    scheduleListen(); return;
+    speaking = false; scheduleListen(); return;
   }
+  speaking = true;
+  if (recognition) { try { recognition.abort(); } catch {} }
   synth.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = "es-ES"; utterance.rate = 0.92;
+  utterance.lang = "es-ES"; utterance.rate = .92;
   const voices = synth.getVoices();
   const voice = voices.find(v => /^es/i.test(v.lang) && v.localService) || voices.find(v => /^es/i.test(v.lang));
   if (voice) utterance.voice = voice;
-  speaking = true; display("Locky está hablando", "speaking");
+  display("Locky está hablando", "speaking");
   const finish = () => {
     if (id !== turn) return;
     clearTimeout(watchdog); speaking = false;
-    display(ready ? "Te escucho" : !recognition ? "Reconocimiento de voz no disponible" : "Esperando permiso del micrófono", ready ? "listening" : "");
+    display("Preparando la escucha…");
     scheduleListen();
   };
-  utterance.onend = finish;
-  utterance.onerror = () => {
+  utterance.onstart = () => {
     if (id !== turn) return;
-    finish(); el("status").textContent = "No se pudo reproducir la voz. Revisa el volumen y la voz del navegador.";
+    clearTimeout(watchdog);
+    watchdog = setTimeout(finish, Math.max(15000, text.length * 160));
   };
-  watchdog = setTimeout(finish, Math.max(12000, text.length * 140));
+  utterance.onend = finish;
+  utterance.onerror = finish;
+  watchdog = setTimeout(() => {
+    if (id !== turn) return;
+    synth.cancel(); finish();
+  }, 3500);
   synth.speak(utterance);
 }
 function respond(raw) {
@@ -103,53 +157,31 @@ function respond(raw) {
   }
   topic = "detail"; speak("Gracias por compartirlo. ¿Qué necesitas en este momento?");
 }
-if (SpeechRecognition) {
-  recognition = new SpeechRecognition();
-  recognition.lang = "es-ES"; recognition.continuous = false; recognition.interimResults = false;
-  recognition.onstart = () => { listening = true; if (!active || speaking) { try { recognition.abort(); } catch {} } else display("Te escucho", "listening"); };
-  recognition.onresult = event => {
-    if (active && !speaking) {
-      const result = event.results[event.resultIndex];
-      if (result && result.isFinal) respond(result[0].transcript);
-    }
-  };
-  recognition.onerror = event => {
-    listening = false;
-    if (["not-allowed","service-not-allowed","audio-capture","network"].includes(event.error)) {
-      stop(); display("Micrófono o reconocimiento no disponible. Revisa el permiso del navegador.");
-      el("fallback").hidden = false;
-    }
-  };
-  recognition.onend = () => { listening = false; scheduleListen(); };
-}
-el("toggle").addEventListener("click", async () => {
+
+el("toggle").addEventListener("click", () => {
   if (active) { stop(); return; }
-  active = true; topic = "mood";
+  active = true; topic = "mood"; greetingPending = true;
   el("toggle").setAttribute("aria-pressed", "true");
   el("toggle-label").textContent = "Detener conversación";
-  speak("Hola, soy Locky. ¿Cómo te sientes hoy?");
-  if (!recognition || !navigator.mediaDevices?.getUserMedia) {
-    display("Este navegador no permite escuchar el micrófono. Prueba otro navegador.");
-    el("fallback").hidden = false; return;
-  }
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({audio:true});
-    stream.getTracks().forEach(track => track.stop());
-    if (!active) return;
-    ready = true; scheduleListen();
-  } catch {
-    if (!active) return;
-    stop(); display("Permite el micrófono en el navegador para conversar.");
-    el("fallback").hidden = false;
-  }
+  el("fallback").hidden = true; el("local-help").hidden = true;
+  // Start recognition directly from the click so the browser can request permission.
+  beginListen();
 });
 el("text-form").addEventListener("submit", event => {
   event.preventDefault();
   const value = el("text-input").value.trim();
   if (!value) return;
   el("text-input").value = "";
-  if (!active) { active = true; el("toggle-label").textContent = "Detener conversación"; el("toggle").setAttribute("aria-pressed","true"); }
+  if (!active) {
+    active = true; topic = "mood";
+    el("toggle-label").textContent = "Detener conversación";
+    el("toggle").setAttribute("aria-pressed", "true");
+  }
   respond(value);
 });
 window.addEventListener("pagehide", stop);
+if (location.protocol === "file:") {
+  el("local-help").hidden = false;
+  el("status").textContent = "Para conversar, usa la versión localhost.";
+}
 

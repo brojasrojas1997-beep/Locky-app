@@ -30,4 +30,3 @@
       <ellipse class="mouth" cx="180" cy="169" rx="10" ry="5" fill="#75482b"/><g class="sensor"><circle cx="105" cy="144" r="7" fill="#688a78" stroke="#f4d18e" stroke-width="2"/><circle cx="105" cy="144" r="2.5" fill="#c7f5de"/></g></g><path d="M158 189q23 10 51-1l-2 9q-25 11-49 0z" fill="url(#metal)" stroke="#4c6856" stroke-width="1.5"/>
       <path d="M163 193l3 5m8-3 1 5m22-6-1 5" stroke="#bce3c8" stroke-width="2" stroke-linecap="round"/><circle cx="184" cy="202" r="8" fill="#d69a42" stroke="#fff1bc" stroke-width="2"/>
     </svg>
-

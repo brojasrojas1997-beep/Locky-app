@@ -1,16 +1,22 @@
-# Locky
+# Locky 3D local
 
-Pantalla de conversación por voz con un cachorro golden animado.
+Locky es un cachorro golden procedural con collar azul, ojos verdes y animación de escucha y habla. Todo el dibujo se genera localmente sin créditos ni servicios de imágenes.
 
-## Usar
+## Abrir
 
-Abre la página publicada mediante HTTPS y pulsa «Hablar con Locky». Permite el micrófono cuando el navegador lo solicite. Locky pregunta en voz alta y escucha después de hablar. Puedes decir «repite» o «para».
+Abre `index.html`. La página incluye el modelo WebGL, la imagen de respaldo y los controles de voz.
 
-El reconocimiento y la síntesis dependen del navegador. Algunos proveedores procesan el audio de forma remota. La página no guarda la conversación. Si la voz no está disponible, se ofrece una alternativa de texto.
+Para usar el micrófono desde un origen local, con Node instalado ejecuta `node serve.js` desde esta carpeta y abre `http://127.0.0.1:4173`. Pulsa «Hablar con Locky» y permite el micrófono.
 
-Las respuestas son guiadas mediante reglas locales. No hay un modelo de IA conectado. Locky no diagnostica ni presta atención de emergencia y puede omitir señales de crisis.
+La voz depende del navegador. Algunos proveedores de reconocimiento pueden procesar el audio remotamente. Las respuestas son guiadas mediante reglas locales, sin modelo de IA conectado. Locky no sustituye a un profesional de salud mental.
 
-## Editar
+## Archivos de diseño
 
-Edita `app.js`, `styles.css` o `locky.svg` y ejecuta `node build.js` para regenerar `index.html` y `voice.html`. Cada página contiene los recursos necesarios.
+- `locky.frag` y `webgl.js` dibujan y animan el personaje en 3D.
+- `render.js` genera `locky-3d.png` sin dependencias externas.
+- `locky.svg` es el respaldo vectorial.
+- `app.js` contiene la conversación guiada y `styles.css` el aspecto de la pantalla.
 
+Después de editar el diseño, ejecuta `node render.js` y `node build.js` para regenerar las páginas autónomas `index.html` y `voice.html`.
+
+La versión publicada también puede abrirse en https://brojasrojas1997-beep.github.io/Locky-app/.

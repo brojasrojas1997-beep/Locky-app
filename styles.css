@@ -15,4 +15,15 @@ button[aria-pressed=true]{background:#b8d5b9}#status{font-size:14px;color:#e5e9d
 [hidden]{display:none!important}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @keyframes float{50%{transform:translateY(-5px)}}@keyframes head-idle{50%{transform:rotate(2deg)}}@keyframes listen{50%{transform:rotate(-7deg)}}@keyframes wag{50%{transform:rotate(-13deg)}}@keyframes blink{0%,43%,47%,100%{transform:scaleY(1)}45%{transform:scaleY(.08)}}@keyframes talk{to{transform:scale(.85,1.35)}}@keyframes glow{50%{filter:drop-shadow(0 0 4px #a5f8ca)}}@keyframes pulse{50%{transform:scale(1.12);opacity:.7}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important}}
-
+.stage{background:radial-gradient(ellipse 42% 5% at 50% 90%,#111b1860,transparent 100%)}
+.locky-render{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none}
+.locky-render.ready{opacity:1}
+.stage:has(.locky-render.ready)>svg{visibility:hidden}
+body{background:radial-gradient(ellipse at 50% 37%,#496875 0%,#304957 40%,#182b37 82%)}
+.locky-still{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;animation:float 4s ease-in-out infinite;filter:drop-shadow(0 16px 13px #10212b55)}
+.stage:has(.locky-still)>svg{visibility:hidden}
+.stage:has(.locky-render.ready)>.locky-still{visibility:hidden}
+.stage.listening .locky-still{animation:listen 2.2s ease-in-out infinite;transform-origin:50% 60%}
+.stage.speaking .locky-still{animation:head-idle .55s ease-in-out infinite;transform-origin:50% 60%}
+#local-help{font-size:13px;color:#dce7dc;line-height:1.5;margin:0}
+#local-help a{color:#ffe0a2;text-underline-offset:3px}
