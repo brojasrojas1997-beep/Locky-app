@@ -12,6 +12,7 @@ const html = [
   '<main class="room"><div id="stage" class="stage">' + read("locky.svg") + still + '</div>',
   '<div class="controls"><button id="toggle" aria-pressed="false" aria-describedby="notice">',
   '<span aria-hidden="true">🎙</span> <span id="toggle-label">Hablar con Locky</span></button>',
+  '<button id="end-chat" class="end-chat" hidden>Terminar conversación</button>',
   '<p id="status" role="status">Toca para conversar</p>',
   '<p id="notice">El navegador puede enviar tu voz a su proveedor para reconocerla.</p>',
   '<p id="local-help" hidden>Para conversar, abre <a href="http://127.0.0.1:4173/">Locky en localhost</a> con el servidor local iniciado.</p>',

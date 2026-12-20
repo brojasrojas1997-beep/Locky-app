@@ -1,9 +1,9 @@
 const el = id => document.getElementById(id);
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 const synth = window.speechSynthesis;
-let active = false, speaking = false, listening = false, starting = false;
+let active = false, paused = false, speaking = false, listening = false, starting = false;
 let recognition = null, retry = null, watchdog = null, startTimer = null, breathTimer = null;
-let turn = 0, topic = "mood", greetingPending = false;
+let turn = 0, topic = "mood", greeted = false, shortEnds = 0, ignoreUntil = 0;
 const normalize = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 function display(label, mode = "") {
   el("status").textContent = label;
@@ -12,80 +12,96 @@ function display(label, mode = "") {
 function clearTimers() {
   clearTimeout(retry); clearTimeout(watchdog); clearTimeout(startTimer);
 }
-function stop() {
-  active = false; speaking = false; listening = false; starting = false; turn++;
-  clearTimers(); clearTimeout(breathTimer);
-  const old = recognition; recognition = null;
+function discardRecognition() {
+  const old = recognition; recognition = null; listening = false; starting = false;
   if (old) { try { old.abort(); } catch {} }
+}
+function stop() {
+  active = false; paused = false; speaking = false; turn++;
+  clearTimers(); clearTimeout(breathTimer); discardRecognition();
   if (synth) synth.cancel();
   el("toggle").setAttribute("aria-pressed", "false");
   el("toggle-label").textContent = "Hablar con Locky";
+  el("end-chat").hidden = true;
   display("Toca para conversar");
 }
-function fail(message) {
-  stop(); display(message);
+function pauseListen(message) {
+  paused = true; speaking = false; turn++;
+  clearTimers(); clearTimeout(breathTimer); discardRecognition();
+  if (synth) synth.cancel();
+  el("toggle-label").textContent = "Reintentar micrófono";
+  el("end-chat").hidden = false;
   el("fallback").hidden = false;
-  el("local-help").hidden = location.protocol !== "file:";
+  display(message);
 }
-function scheduleListen() {
+function scheduleListen(delay = 500) {
   clearTimeout(retry);
-  if (!active || speaking || listening || starting || recognition || topic === "breath") return;
-  retry = setTimeout(beginListen, 450);
+  if (!active || paused || speaking || listening || starting || recognition || topic === "breath") return;
+  retry = setTimeout(beginListen, delay);
 }
 function beginListen() {
-  if (!active || speaking || listening || starting || recognition || topic === "breath") return;
-  if (!SpeechRecognition) { fail("Este navegador no ofrece reconocimiento de voz. Prueba Chrome o Edge en el equipo."); return; }
+  if (!active || paused || speaking || listening || starting || recognition || topic === "breath") return;
+  if (!SpeechRecognition) { pauseListen("Este navegador no ofrece reconocimiento de voz. Abre Locky en Chrome o Edge."); return; }
   let rec;
-  try { rec = new SpeechRecognition(); } catch { fail("No se pudo iniciar el reconocimiento de voz."); return; }
+  try { rec = new SpeechRecognition(); } catch { pauseListen("No se pudo iniciar el reconocimiento de voz."); return; }
   recognition = rec; starting = true;
-  rec.lang = "es-ES"; rec.continuous = false; rec.interimResults = false;
+  rec.lang = "es-ES"; rec.continuous = true; rec.interimResults = false;
+  let startedAt = 0;
   rec.onstart = () => {
     if (recognition !== rec || !active) return;
-    clearTimeout(startTimer); starting = false; listening = true;
-    if (greetingPending) {
-      greetingPending = false;
+    clearTimeout(startTimer); starting = false; listening = true; startedAt = Date.now();
+    if (!greeted) {
+      greeted = true;
       speak("Hola, soy Locky. ¿Cómo te sientes hoy?");
-    } else display("Te escucho. Puedes hablar ahora.", "listening");
+    } else if (!speaking) display("Te escucho. Puedes hablar ahora.", "listening");
   };
   rec.onresult = event => {
-    if (recognition !== rec || !active || speaking) return;
-    const result = event.results[event.resultIndex];
-    if (result && result.isFinal) respond(result[0].transcript);
+    if (recognition !== rec || !active || paused || speaking || Date.now() < ignoreUntil) return;
+    for (let i=event.resultIndex; i<event.results.length; i++) {
+      const result = event.results[i];
+      if (result && result.isFinal && result[0].transcript.trim()) {
+        shortEnds = 0; respond(result[0].transcript); break;
+      }
+    }
   };
   rec.onerror = event => {
     if (recognition !== rec || !active) return;
     const errors = {
-      "not-allowed":"El navegador no permitió la escucha. Revisa el permiso del micrófono.",
-      "service-not-allowed":"El servicio de voz no está disponible en este navegador.",
+      "not-allowed":"El navegador bloqueó la escucha. Permite el micrófono y pulsa Reintentar.",
+      "service-not-allowed":"El servicio de voz no está disponible aquí. Prueba Chrome o Edge.",
       "audio-capture":"No se encontró un micrófono disponible.",
-      "network":"El servicio de reconocimiento de voz no respondió.",
+      "network":"El servicio de voz no respondió. Comprueba tu conexión y pulsa Reintentar.",
       "language-not-supported":"El reconocimiento no admite español en este navegador."
     };
-    if (errors[event.error]) { fail(errors[event.error]); return; }
-    if (event.error === "no-speech") display("No te oí. Intenta hablar de nuevo.", "listening");
+    if (errors[event.error]) { pauseListen(errors[event.error]); return; }
+    if (event.error === "no-speech" && !speaking) display("Sigo esperando tu voz.", "listening");
   };
   rec.onend = () => {
     if (recognition !== rec) return;
     clearTimeout(startTimer); recognition = null; listening = false; starting = false;
-    scheduleListen();
+    if (!active || paused) return;
+    const duration = startedAt ? Date.now()-startedAt : 0;
+    shortEnds = duration < 1800 && !speaking ? shortEnds+1 : 0;
+    if (shortEnds >= 3) { pauseListen("La escucha se interrumpió varias veces. Pulsa Reintentar o abre Locky en Chrome o Edge."); return; }
+    if (!speaking) { display("Reconectando el micrófono…"); scheduleListen(700); }
   };
   display("Iniciando el micrófono…");
   try {
     rec.start();
-    startTimer = setTimeout(() => {
-      if (recognition === rec && starting) fail("El reconocimiento no inició. Abre Locky desde localhost o prueba otro navegador.");
+    if (starting) startTimer = setTimeout(() => {
+      if (recognition === rec && starting) pauseListen("El micrófono no inició. Pulsa Reintentar.");
     }, 12000);
-  } catch { fail("No se pudo iniciar la escucha. Prueba desde localhost."); }
+  } catch { pauseListen("No se pudo iniciar la escucha. Pulsa Reintentar."); }
 }
 function speak(text) {
   const id = ++turn;
   el("caption").textContent = text;
   clearTimeout(retry); clearTimeout(watchdog);
   if (!active || !synth || !window.SpeechSynthesisUtterance) {
-    speaking = false; scheduleListen(); return;
+    speaking = false; if (listening) display("Te escucho. Puedes hablar ahora.", "listening"); else scheduleListen(); return;
   }
   speaking = true;
-  if (recognition) { try { recognition.abort(); } catch {} }
+  // Keep the recognition session open. Discard its results while Locky speaks.
   synth.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = "es-ES"; utterance.rate = .92;
@@ -94,22 +110,17 @@ function speak(text) {
   if (voice) utterance.voice = voice;
   display("Locky está hablando", "speaking");
   const finish = () => {
-    if (id !== turn) return;
-    clearTimeout(watchdog); speaking = false;
-    display("Preparando la escucha…");
-    scheduleListen();
+    if (id !== turn || !speaking) return;
+    clearTimeout(watchdog); speaking = false; ignoreUntil = Date.now()+750;
+    if (listening) display("Te escucho. Puedes hablar ahora.", "listening");
+    else { display("Preparando la escucha…"); scheduleListen(); }
   };
   utterance.onstart = () => {
     if (id !== turn) return;
-    clearTimeout(watchdog);
-    watchdog = setTimeout(finish, Math.max(15000, text.length * 160));
+    clearTimeout(watchdog); watchdog = setTimeout(finish, Math.max(15000, text.length*160));
   };
-  utterance.onend = finish;
-  utterance.onerror = finish;
-  watchdog = setTimeout(() => {
-    if (id !== turn) return;
-    synth.cancel(); finish();
-  }, 3500);
+  utterance.onend = finish; utterance.onerror = finish;
+  watchdog = setTimeout(() => { if (id === turn) { synth.cancel(); finish(); } }, 3500);
   synth.speak(utterance);
 }
 function respond(raw) {
@@ -158,26 +169,25 @@ function respond(raw) {
   topic = "detail"; speak("Gracias por compartirlo. ¿Qué necesitas en este momento?");
 }
 
+
 el("toggle").addEventListener("click", () => {
-  if (active) { stop(); return; }
-  active = true; topic = "mood"; greetingPending = true;
+  if (active && !paused) { stop(); return; }
+  if (!active) { active = true; greeted = false; topic = "mood"; }
+  paused = false; shortEnds = 0;
   el("toggle").setAttribute("aria-pressed", "true");
   el("toggle-label").textContent = "Detener conversación";
-  el("fallback").hidden = true; el("local-help").hidden = true;
-  // Start recognition directly from the click so the browser can request permission.
+  el("fallback").hidden = true; el("end-chat").hidden = true; el("local-help").hidden = true;
   beginListen();
 });
+el("end-chat").addEventListener("click", stop);
 el("text-form").addEventListener("submit", event => {
   event.preventDefault();
   const value = el("text-input").value.trim();
   if (!value) return;
   el("text-input").value = "";
-  if (!active) {
-    active = true; topic = "mood";
-    el("toggle-label").textContent = "Detener conversación";
-    el("toggle").setAttribute("aria-pressed", "true");
-  }
-  respond(value);
+  if (!active) { active = true; topic = "mood"; greeted = true; }
+  paused = true; el("toggle-label").textContent = "Reintentar micrófono";
+  el("end-chat").hidden = false; respond(value);
 });
 window.addEventListener("pagehide", stop);
 if (location.protocol === "file:") {

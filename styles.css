@@ -27,3 +27,5 @@ body{background:radial-gradient(ellipse at 50% 37%,#496875 0%,#304957 40%,#182b3
 .stage.speaking .locky-still{animation:head-idle .55s ease-in-out infinite;transform-origin:50% 60%}
 #local-help{font-size:13px;color:#dce7dc;line-height:1.5;margin:0}
 #local-help a{color:#ffe0a2;text-underline-offset:3px}
+.end-chat{background:transparent;color:#e5e9d8;box-shadow:none;padding:5px 12px;font-size:13px;text-decoration:underline}
+.end-chat:hover{background:#ffffff15}
