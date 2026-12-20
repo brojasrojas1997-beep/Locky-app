@@ -36,3 +36,19 @@ test("una pausa breve no corta la frase",()=>{
   for(let i=0;i<16;i++)s.voice.audio(silence,48000);
   assert.equal(s.sent.length,1);
 });
+
+test("muestra señal y permite enviar una frase corta",()=>{
+  const s=setup(), levels=[];
+  s.voice.onLevel=level=>levels.push(level);
+  for(let i=0;i<4;i++) s.voice.audio(new Float32Array(4096).fill(.025),48000);
+  assert.ok(levels.some(x=>x.level>0 && x.state==="speech"));
+  assert.equal(s.voice.flush(),true);
+  assert.equal(s.sent.length,1);
+});
+
+test("no envía silencio con el botón manual",()=>{
+  const s=setup();
+  for(let i=0;i<5;i++) s.voice.audio(new Float32Array(4096),48000);
+  assert.equal(s.voice.flush(),false);
+  assert.equal(s.sent.length,0);
+});

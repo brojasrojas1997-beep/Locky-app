@@ -36,6 +36,13 @@ body{background:radial-gradient(ellipse at 50% 37%,#496875 0%,#304957 40%,#182b3
 #voice-panel p{font-size:13px;line-height:1.5;margin:0 0 10px;color:#e5e9d8}
 #voice-action{font-size:14px;padding:10px 16px}
 .caption-visible{position:static;width:auto;height:auto;clip-path:none;overflow:visible;font-size:15px;line-height:1.5;color:#f7ecd7;max-width:430px;margin:0}
+#voice-meter{width:min(360px,100%);border:1px solid #ffffff36;background:#182b37b8;border-radius:16px;padding:12px 16px}
+#voice-meter label,#mic-state,#heard{font-size:13px;color:#e5e9d8;line-height:1.45}
+#mic-level{display:block;width:100%;height:13px;margin:7px 0;accent-color:#9bd5a9}
+#mic-state,#heard{margin:0}
+#heard{max-width:430px;color:#c5d0bf;overflow-wrap:anywhere}
+#send-phrase{margin-top:5px}
+button:disabled{opacity:.5;cursor:default}
 </style></head><body>
 <main class="room"><div id="stage" class="stage"><svg viewBox="63 30 242 262" role="img" aria-label="Cachorro golden retriever sentado">
       <defs>
@@ -78,6 +85,12 @@ body{background:radial-gradient(ellipse at 50% 37%,#496875 0%,#304957 40%,#182b3
 <section id="voice-panel" hidden aria-label="Preparar voz en el dispositivo">
 <p>La voz se transcribe en tu dispositivo. La primera vez se descarga un modelo gratuito de Hugging Face y componentes de jsDelivr. Puede ocupar decenas de MB y tardar unos minutos.</p>
 <button id="voice-action">Descargar y preparar voz</button></section>
+<section id="voice-meter" hidden aria-label="Estado del micrófono">
+<label for="mic-level">Señal del micrófono</label>
+<meter id="mic-level" min="0" max="100" value="0">0</meter>
+<p id="mic-state" role="status">Conectando el micrófono…</p>
+<button id="send-phrase" class="end-chat">Enviar frase ahora</button></section>
+<p id="heard" hidden></p>
 <p id="local-help" hidden>Para conversar, abre <a href="http://127.0.0.1:4173/">Locky en localhost</a> con el servidor local iniciado.</p>
 <p id="caption" class="sr" aria-live="polite"></p>
 <button id="replay" class="end-chat" hidden>Oír respuesta</button>
@@ -149,9 +162,10 @@ body{background:radial-gradient(ellipse at 50% 37%,#496875 0%,#304957 40%,#182b3
 <script>window.LOCKY_ASR_WORKER = "// Runs transcription on the device. Audio is passed only to this worker.\nlet transcriber = null;\nself.onmessage = async ({data}) => {\n  try {\n    if (data.type === \"load\") {\n      self.postMessage({type:\"loading\"});\n      const {pipeline, env} = await import(\"https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1\");\n      env.allowLocalModels = false;\n      env.backends.onnx.wasm.numThreads = 1;\n      transcriber = await pipeline(\"automatic-speech-recognition\", \"Xenova/whisper-tiny\", {\n        dtype:\"q8\", device:\"wasm\",\n        progress_callback: p => {\n          if (p.status === \"progress\" && Number.isFinite(p.progress))\n            self.postMessage({type:\"progress\", file:p.file, progress:p.progress});\n        }\n      });\n      self.postMessage({type:\"ready\"});\n    } else if (data.type === \"transcribe\" && transcriber) {\n      const result = await transcriber(data.audio, {language:\"spanish\", task:\"transcribe\"});\n      self.postMessage({type:\"text\", id:data.id, text:result.text || \"\"});\n    }\n  } catch (error) {\n    self.postMessage({type:\"error\", id:data.id, phase:data.type, message:String(error?.message || error)});\n  }\n};\n";</script>
 <script>// Microphone audio stays in memory and is transcribed in a local worker.
 window.LockyVoice = class {
-  constructor({onStatus, onText, onReady, onError, isBusy}) {
-    Object.assign(this,{onStatus,onText,onReady,onError,isBusy});
+  constructor({onStatus, onText, onReady, onError, onLevel=()=>{}, isBusy}) {
+    Object.assign(this,{onStatus,onText,onReady,onError,onLevel,isBusy});
     this.worker=null; this.ready=false; this.running=false; this.loading=false;
+    this.recent=[]; this.recentSeconds=0; this.lastFrame=0; this.lastMeter=0;
     this.epoch=0; this.processing=false; this.resetSegment();
   }
   resetSegment() { this.parts=[]; this.pre=[]; this.voiced=0; this.silence=0; this.total=0; }
@@ -172,6 +186,7 @@ window.LockyVoice = class {
             this.onStatus("Te escucho. Puedes hablar ahora.");
             const text=(data.text||"").trim();
             if (text) this.onText(text);
+            else this.onStatus("No entendí la frase. Intenta hablar de nuevo.");
           }
           if (data.type==="error" && (data.phase==="load" || data.id===this.epoch)) this.workerFailed(data.phase);
         };
@@ -201,12 +216,18 @@ window.LockyVoice = class {
       const ctx=new AudioContextClass(); this.ctx=ctx;
       const resumed=ctx.resume().catch(()=>{});
       const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
-      await resumed;
       if (epoch!==this.epoch) { stream.getTracks().forEach(t=>t.stop()); if(ctx.state!=="closed") await ctx.close().catch(()=>{}); return false; }
-      this.stream=stream; this.source=ctx.createMediaStreamSource(stream);
+      this.stream=stream;
+      await Promise.race([resumed,new Promise(resolve=>setTimeout(resolve,3000))]);
+      if (epoch!==this.epoch) return false;
+      if (ctx.state!=="running") {
+        this.stop(); this.onError("El sistema no inició la entrada de audio. Vuelve a activar el micrófono."); return false;
+      }
+      this.source=ctx.createMediaStreamSource(stream);
       this.processor=ctx.createScriptProcessor(4096,1,1);
       this.silent=ctx.createGain(); this.silent.gain.value=0;
-      this.noise=.003; this.running=true; this.processing=false; this.resetSegment();
+      this.noise=.0015; this.running=true; this.processing=false; this.lastFrame=0;
+      this.recent=[]; this.recentSeconds=0; this.resetSegment();
       this.processor.onaudioprocess=e=>this.audio(e.inputBuffer.getChannelData(0),ctx.sampleRate);
       this.source.connect(this.processor); this.processor.connect(this.silent); this.silent.connect(ctx.destination);
       stream.getAudioTracks().forEach(track=>{track.onended=()=>{if(this.running){this.stop();this.onError("El micrófono se desconectó.");}};});
@@ -218,12 +239,25 @@ window.LockyVoice = class {
     }
   }
   audio(input,rate) {
-    if (!this.running || this.processing || this.isBusy()) { this.resetSegment(); return; }
+    if (!this.running) return;
+    this.lastRate=rate;
+    this.lastFrame=Date.now();
     const samples=new Float32Array(input);
     let energy=0; for (const x of samples) energy+=x*x;
     const rms=Math.sqrt(energy/samples.length), seconds=samples.length/rate;
-    const threshold=Math.max(.009,Math.min(.045,this.noise*3.1));
+    const threshold=Math.max(.004,Math.min(.035,this.noise*2.7));
     const voice=rms>threshold;
+    const busy=this.isBusy();
+    if (this.lastFrame-this.lastMeter>140) {
+      this.lastMeter=this.lastFrame;
+      this.onLevel({level:busy?0:Math.min(100,Math.round(100*Math.sqrt(rms/.06))),
+        state:this.processing?"processing":busy?"paused":voice?"speech":rms>.0015?"sound":"quiet"});
+    }
+    if (this.processing || busy) {
+      this.resetSegment(); this.recent=[]; this.recentSeconds=0; return;
+    }
+    this.recent.push({samples,rms,seconds}); this.recentSeconds+=seconds;
+    while(this.recentSeconds>8 && this.recent.length>1) this.recentSeconds-=this.recent.shift().seconds;
     if (!this.parts.length) {
       if (!voice) {
         this.noise=Math.max(.001,Math.min(.015,this.noise*.96+rms*.04));
@@ -236,21 +270,36 @@ window.LockyVoice = class {
     if (voice) { this.voiced+=seconds; this.silence=0; } else this.silence+=seconds;
     if (this.silence<1.15 && this.total<14) return;
     if (this.voiced<.32) { this.resetSegment(); return; }
-    const length=this.parts.reduce((n,a)=>n+a.length,0);
+    this.submit(this.parts,rate,this.silence);
+  }
+  flush() {
+    if (!this.running || this.processing || this.isBusy()) return false;
+    if (this.parts.length && this.voiced>=.12) {
+      this.submit(this.parts, this.lastRate, this.silence); return true;
+    }
+    if (!this.recent.some(p=>p.rms>.0015)) return false;
+    this.submit(this.recent.map(p=>p.samples),this.lastRate,0); return true;
+  }
+  submit(parts,rate,silence) {
+    if (!rate || !parts.length) return false;
+    const length=parts.reduce((n,a)=>n+a.length,0);
     const raw=new Float32Array(length); let at=0;
-    for (const p of this.parts) {raw.set(p,at);at+=p.length;}
-    const trimmed=Math.max(1,raw.length-Math.floor(Math.max(0,this.silence-.25)*rate));
+    for (const p of parts) {raw.set(p,at);at+=p.length;}
+    const trimmed=Math.max(1,raw.length-Math.floor(Math.max(0,silence-.25)*rate));
     const count=Math.floor(trimmed*16000/rate), out=new Float32Array(count);
     for(let i=0;i<count;i++) {
       const p=i*rate/16000, a=Math.floor(p), f=p-a;
       out[i]=raw[a]*(1-f)+(raw[Math.min(a+1,trimmed-1)]||0)*f;
     }
-    this.resetSegment(); this.processing=true; this.onStatus("Transcribiendo tu voz…");
+    this.resetSegment(); this.recent=[]; this.recentSeconds=0;
+    this.processing=true; this.onStatus("Transcribiendo tu voz…");
     try { this.worker.postMessage({type:"transcribe",id:this.epoch,audio:out},[out.buffer]); }
     catch { this.workerFailed("transcribe"); }
+    return true;
   }
   stop() {
     this.epoch++; this.running=false; this.processing=false; this.resetSegment();
+    this.recent=[]; this.recentSeconds=0; this.lastFrame=0;
     if (this.processor) {this.processor.onaudioprocess=null;this.processor.disconnect();}
     if (this.source) this.source.disconnect();
     if (this.silent) this.silent.disconnect();
@@ -267,8 +316,9 @@ window.LockyVoice = class {
 </script>
 <script>const el = id => document.getElementById(id);
 const synth = window.speechSynthesis;
+const normalize = text => text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 let active = false, speaking = false, panelOpen = false, topic = "mood", turn = 0;
-let watchdog = null, breathTimer = null, ignoreUntil = 0;
+let watchdog = null, breathTimer = null, micCheck = null, ignoreUntil = 0;
 function display(label, mode = "") {
   el("status").textContent = label;
   el("stage").className = "stage" + (mode ? " " + mode : "");
@@ -276,16 +326,40 @@ function display(label, mode = "") {
 const voice = new LockyVoice({
   isBusy: () => speaking || Date.now() < ignoreUntil,
   onStatus: text => display(text, active && !speaking ? "listening" : ""),
-  onText: text => { if (active && !speaking) respond(text); },
+  onText: text => {
+    if (!active || speaking) return;
+    el("heard").textContent = "Te oí decir: " + text;
+    el("heard").hidden = false;
+    try { respond(text); }
+    catch {
+      display("Recibí tu voz, pero no pude preparar la respuesta.");
+      el("fallback").hidden = false;
+    }
+  },
+  onLevel: ({level, state}) => {
+    if (!active) return;
+    clearTimeout(micCheck);
+    el("mic-level").value = level;
+    const labels = {
+      quiet:"Micrófono activo · sin señal de voz",
+      sound:"Señal de audio detectada",
+      speech:"Voz detectada · sigue hablando",
+      processing:"Transcribiendo tu frase",
+      paused:"Escucha en pausa mientras Locky habla"
+    };
+    if (el("mic-state").textContent !== labels[state]) el("mic-state").textContent = labels[state];
+    el("send-phrase").disabled = speaking || voice.processing || state === "paused";
+  },
   onReady: () => {
     el("voice-action").disabled = false;
     el("voice-action").textContent = "Activar micrófono";
     display("Voz preparada.");
   },
   onError: message => {
-    active = false; speaking = false; turn++; clearTimeout(watchdog);
+    active = false; speaking = false; turn++; clearTimeout(watchdog); clearTimeout(micCheck);
     if (synth) synth.cancel();
     el("voice-panel").hidden = false; panelOpen = true;
+    el("voice-meter").hidden = true;
     el("voice-action").disabled = false;
     el("voice-action").textContent = voice.ready ? "Activar micrófono" : "Descargar y preparar voz";
     el("toggle-label").textContent = "Cerrar preparación";
@@ -296,18 +370,21 @@ const voice = new LockyVoice({
 });
 function stop() {
   active = false; speaking = false; panelOpen = false; turn++;
-  clearTimeout(watchdog); clearTimeout(breathTimer);
+  clearTimeout(watchdog); clearTimeout(breathTimer); clearTimeout(micCheck);
   voice.stop(); voice.cancelLoad();
   if (synth) synth.cancel();
   el("toggle").setAttribute("aria-pressed","false");
   el("toggle-label").textContent = "Hablar con Locky";
   el("voice-panel").hidden = true; el("end-chat").hidden = true; el("fallback").hidden = true;
+  el("voice-meter").hidden = true; el("heard").hidden = true;
+  el("send-phrase").hidden = true;
   el("caption").className = "sr"; el("replay").hidden = true;
   display("Toca para conversar");
 }
 function speak(text) {
   const id = ++turn;
   el("caption").textContent = text;
+  el("caption").className = "caption-visible";
   clearTimeout(watchdog);
   if (!active || !synth || !window.SpeechSynthesisUtterance) {
     speaking = false; el("caption").className = "caption-visible"; el("replay").hidden = false;
@@ -323,9 +400,9 @@ function speak(text) {
   const finish = (failed=false) => {
     if (id !== turn || !speaking) return;
     clearTimeout(watchdog); speaking=false; ignoreUntil=Date.now()+850;
-    el("caption").className = failed ? "caption-visible" : "sr";
-    el("replay").hidden = !failed;
-    display(failed ? "No se pudo reproducir la voz." : voice.running ? "Te escucho. Puedes hablar ahora." : "Respuesta preparada.");
+    el("caption").className = "caption-visible";
+    el("replay").hidden = false;
+    display(failed ? "No se pudo reproducir la voz." : voice.running ? "Micrófono activo · mira el medidor." : "Respuesta preparada.");
   };
   u.onstart = () => { if (id===turn) {clearTimeout(watchdog);watchdog=setTimeout(()=>finish(true),Math.max(15000,text.length*160));} };
   u.onend = () => finish();
@@ -397,11 +474,23 @@ el("voice-action").addEventListener("click", async () => {
   if (!ok) { el("voice-action").disabled = false; return; }
   active=true; panelOpen=false; topic="mood";
   el("voice-panel").hidden=true; el("end-chat").hidden=true; el("fallback").hidden=true;
+  el("voice-meter").hidden=false; el("send-phrase").hidden=false;
+  el("mic-state").textContent="Micrófono activo · esperando tu voz";
   el("toggle-label").textContent="Detener conversación";
   el("toggle").setAttribute("aria-pressed","true");
+  micCheck=setTimeout(()=>{
+    if (active && !voice.lastFrame) {
+      el("mic-state").textContent="No llega audio. Revisa el micrófono o abre Locky en otro navegador.";
+      if (!speaking) display("No llega audio del micrófono.");
+    }
+  },6000);
   speak("Hola, soy Locky. ¿Cómo te sientes hoy?");
 });
 el("end-chat").addEventListener("click", stop);
+el("send-phrase").addEventListener("click", () => {
+  if (!active || speaking || voice.processing) return;
+  if (!voice.flush()) display("No recibí suficiente sonido. Acércate al micrófono e intenta de nuevo.");
+});
 el("replay").addEventListener("click", () => { if(active) speak(el("caption").textContent); });
 el("text-form").addEventListener("submit", event => {
   event.preventDefault();

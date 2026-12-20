@@ -1,8 +1,9 @@
 // Microphone audio stays in memory and is transcribed in a local worker.
 window.LockyVoice = class {
-  constructor({onStatus, onText, onReady, onError, isBusy}) {
-    Object.assign(this,{onStatus,onText,onReady,onError,isBusy});
+  constructor({onStatus, onText, onReady, onError, onLevel=()=>{}, isBusy}) {
+    Object.assign(this,{onStatus,onText,onReady,onError,onLevel,isBusy});
     this.worker=null; this.ready=false; this.running=false; this.loading=false;
+    this.recent=[]; this.recentSeconds=0; this.lastFrame=0; this.lastMeter=0;
     this.epoch=0; this.processing=false; this.resetSegment();
   }
   resetSegment() { this.parts=[]; this.pre=[]; this.voiced=0; this.silence=0; this.total=0; }
@@ -23,6 +24,7 @@ window.LockyVoice = class {
             this.onStatus("Te escucho. Puedes hablar ahora.");
             const text=(data.text||"").trim();
             if (text) this.onText(text);
+            else this.onStatus("No entendí la frase. Intenta hablar de nuevo.");
           }
           if (data.type==="error" && (data.phase==="load" || data.id===this.epoch)) this.workerFailed(data.phase);
         };
@@ -52,12 +54,18 @@ window.LockyVoice = class {
       const ctx=new AudioContextClass(); this.ctx=ctx;
       const resumed=ctx.resume().catch(()=>{});
       const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
-      await resumed;
       if (epoch!==this.epoch) { stream.getTracks().forEach(t=>t.stop()); if(ctx.state!=="closed") await ctx.close().catch(()=>{}); return false; }
-      this.stream=stream; this.source=ctx.createMediaStreamSource(stream);
+      this.stream=stream;
+      await Promise.race([resumed,new Promise(resolve=>setTimeout(resolve,3000))]);
+      if (epoch!==this.epoch) return false;
+      if (ctx.state!=="running") {
+        this.stop(); this.onError("El sistema no inició la entrada de audio. Vuelve a activar el micrófono."); return false;
+      }
+      this.source=ctx.createMediaStreamSource(stream);
       this.processor=ctx.createScriptProcessor(4096,1,1);
       this.silent=ctx.createGain(); this.silent.gain.value=0;
-      this.noise=.003; this.running=true; this.processing=false; this.resetSegment();
+      this.noise=.0015; this.running=true; this.processing=false; this.lastFrame=0;
+      this.recent=[]; this.recentSeconds=0; this.resetSegment();
       this.processor.onaudioprocess=e=>this.audio(e.inputBuffer.getChannelData(0),ctx.sampleRate);
       this.source.connect(this.processor); this.processor.connect(this.silent); this.silent.connect(ctx.destination);
       stream.getAudioTracks().forEach(track=>{track.onended=()=>{if(this.running){this.stop();this.onError("El micrófono se desconectó.");}};});
@@ -69,12 +77,25 @@ window.LockyVoice = class {
     }
   }
   audio(input,rate) {
-    if (!this.running || this.processing || this.isBusy()) { this.resetSegment(); return; }
+    if (!this.running) return;
+    this.lastRate=rate;
+    this.lastFrame=Date.now();
     const samples=new Float32Array(input);
     let energy=0; for (const x of samples) energy+=x*x;
     const rms=Math.sqrt(energy/samples.length), seconds=samples.length/rate;
-    const threshold=Math.max(.009,Math.min(.045,this.noise*3.1));
+    const threshold=Math.max(.004,Math.min(.035,this.noise*2.7));
     const voice=rms>threshold;
+    const busy=this.isBusy();
+    if (this.lastFrame-this.lastMeter>140) {
+      this.lastMeter=this.lastFrame;
+      this.onLevel({level:busy?0:Math.min(100,Math.round(100*Math.sqrt(rms/.06))),
+        state:this.processing?"processing":busy?"paused":voice?"speech":rms>.0015?"sound":"quiet"});
+    }
+    if (this.processing || busy) {
+      this.resetSegment(); this.recent=[]; this.recentSeconds=0; return;
+    }
+    this.recent.push({samples,rms,seconds}); this.recentSeconds+=seconds;
+    while(this.recentSeconds>8 && this.recent.length>1) this.recentSeconds-=this.recent.shift().seconds;
     if (!this.parts.length) {
       if (!voice) {
         this.noise=Math.max(.001,Math.min(.015,this.noise*.96+rms*.04));
@@ -87,21 +108,36 @@ window.LockyVoice = class {
     if (voice) { this.voiced+=seconds; this.silence=0; } else this.silence+=seconds;
     if (this.silence<1.15 && this.total<14) return;
     if (this.voiced<.32) { this.resetSegment(); return; }
-    const length=this.parts.reduce((n,a)=>n+a.length,0);
+    this.submit(this.parts,rate,this.silence);
+  }
+  flush() {
+    if (!this.running || this.processing || this.isBusy()) return false;
+    if (this.parts.length && this.voiced>=.12) {
+      this.submit(this.parts, this.lastRate, this.silence); return true;
+    }
+    if (!this.recent.some(p=>p.rms>.0015)) return false;
+    this.submit(this.recent.map(p=>p.samples),this.lastRate,0); return true;
+  }
+  submit(parts,rate,silence) {
+    if (!rate || !parts.length) return false;
+    const length=parts.reduce((n,a)=>n+a.length,0);
     const raw=new Float32Array(length); let at=0;
-    for (const p of this.parts) {raw.set(p,at);at+=p.length;}
-    const trimmed=Math.max(1,raw.length-Math.floor(Math.max(0,this.silence-.25)*rate));
+    for (const p of parts) {raw.set(p,at);at+=p.length;}
+    const trimmed=Math.max(1,raw.length-Math.floor(Math.max(0,silence-.25)*rate));
     const count=Math.floor(trimmed*16000/rate), out=new Float32Array(count);
     for(let i=0;i<count;i++) {
       const p=i*rate/16000, a=Math.floor(p), f=p-a;
       out[i]=raw[a]*(1-f)+(raw[Math.min(a+1,trimmed-1)]||0)*f;
     }
-    this.resetSegment(); this.processing=true; this.onStatus("Transcribiendo tu voz…");
+    this.resetSegment(); this.recent=[]; this.recentSeconds=0;
+    this.processing=true; this.onStatus("Transcribiendo tu voz…");
     try { this.worker.postMessage({type:"transcribe",id:this.epoch,audio:out},[out.buffer]); }
     catch { this.workerFailed("transcribe"); }
+    return true;
   }
   stop() {
     this.epoch++; this.running=false; this.processing=false; this.resetSegment();
+    this.recent=[]; this.recentSeconds=0; this.lastFrame=0;
     if (this.processor) {this.processor.onaudioprocess=null;this.processor.disconnect();}
     if (this.source) this.source.disconnect();
     if (this.silent) this.silent.disconnect();
