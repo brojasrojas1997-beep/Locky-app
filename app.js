@@ -47,7 +47,7 @@ function speak(text) {
   const finish = () => {
     if (id !== turn) return;
     clearTimeout(watchdog); speaking = false;
-    display(ready ? "Te escucho" : "Esperando permiso del micrófono", ready ? "listening" : "");
+    display(ready ? "Te escucho" : !recognition ? "Reconocimiento de voz no disponible" : "Esperando permiso del micrófono", ready ? "listening" : "");
     scheduleListen();
   };
   utterance.onend = finish;
@@ -129,7 +129,7 @@ el("toggle").addEventListener("click", async () => {
   el("toggle-label").textContent = "Detener conversación";
   speak("Hola, soy Locky. ¿Cómo te sientes hoy?");
   if (!recognition || !navigator.mediaDevices?.getUserMedia) {
-    stop(); display("Este navegador no permite conversar por voz aquí. Abre la página en otro navegador.");
+    display("Este navegador no permite escuchar el micrófono. Prueba otro navegador.");
     el("fallback").hidden = false; return;
   }
   try {
