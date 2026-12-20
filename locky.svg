@@ -1,0 +1,33 @@
+<svg viewBox="63 30 242 262" role="img" aria-label="Cachorro golden retriever sentado">
+      <defs>
+        <linearGradient id="fur" x2=".8" y2="1"><stop stop-color="#f8ce79"/><stop offset="1" stop-color="#d98b36"/></linearGradient>
+        <linearGradient id="lightfur" x2=".8" y2="1"><stop stop-color="#ffe2a1"/><stop offset="1" stop-color="#eeb657"/></linearGradient>
+      <radialGradient id="halo" cx=".35" cy=".25" r=".8"><stop stop-color="#fff3d4"/><stop offset=".65" stop-color="#eacb8e"/><stop offset="1" stop-color="#c59b5c"/></radialGradient>
+        <radialGradient id="face" cx=".32" cy=".23" r=".83"><stop stop-color="#ffe9ad"/><stop offset=".43" stop-color="#f8cb77"/><stop offset=".8" stop-color="#dfa049"/><stop offset="1" stop-color="#bd7831"/></radialGradient>
+        <linearGradient id="metal" x1="0" y1="0" x2=".2" y2="1"><stop stop-color="#b6cebd"/><stop offset=".25" stop-color="#73947f"/><stop offset=".52" stop-color="#405f50"/><stop offset=".8" stop-color="#829e89"/><stop offset="1" stop-color="#344b41"/></linearGradient>
+        <radialGradient id="iris" cx=".32" cy=".25"><stop stop-color="#9c7548"/><stop offset=".65" stop-color="#523722"/><stop offset="1" stop-color="#30231a"/></radialGradient>
+      </defs>
+      
+      
+      <ellipse cx="187" cy="275" rx="105" ry="13" fill="#d9ad68" opacity=".46"/>
+      <path class="tail" d="M235 225q53 9 48-31 31 39-33 58z" fill="url(#fur)"/>
+      <path d="M135 179q-23 23-26 65-2 29 28 31h93q28-3 22-33-6-44-31-65z" fill="url(#fur)"/>
+      <path d="M152 190q-11 38 3 69h59q15-37-4-70z" fill="#ffe1a0"/>
+      <path d="M131 225q-11 21-10 40 1 13 24 13 19 0 19-12l-3-32m53-1-1 35q2 12 23 10 22-2 22-14-2-26-14-43" fill="url(#lightfur)" stroke="#d99a45" stroke-width="2"/>
+      <path d="M128 266l3 8m8-10 3 10m84-10-1 10m10-9 1 9" fill="none" stroke="#cf9141" stroke-width="2" stroke-linecap="round"/>
+      <g class="head"><path d="M116 94q-22 8-29 48-5 34 15 44 14 5 28-17l15-63z" fill="#bd722a"/>
+      <path d="M233 93q26 7 36 49 9 33-10 43-16 7-30-18l-17-60z" fill="#bd722a"/>
+      <path d="M116 99q-16 15-22 49-4 25 8 30 12 4 22-23m114-54q15 18 23 49 5 22-4 28-12 5-24-24" fill="#db9140"/>
+      <path d="M115 113q0-42 34-56 24-11 51-6 44 6 46 55l-3 41q-3 39-55 49-53 3-70-36z" fill="url(#face)"/>
+      <path d="M148 60q11-17 25-13l-6 8q18-13 31-7l-6 8" fill="#f4c46c"/>
+      <g class="eyes"><ellipse cx="146" cy="124" rx="10" ry="13" fill="url(#iris)"/><ellipse cx="214" cy="124" rx="10" ry="13" fill="url(#iris)"/>
+      <circle cx="143" cy="120" r="3.5" fill="#fff5df"/><circle cx="211" cy="120" r="3.5" fill="#fff5df"/>
+      </g><path d="M135 105q9-8 18-3m51 0q11-4 18 4" fill="none" stroke="#c78a3b" stroke-width="4" stroke-linecap="round"/>
+      <ellipse cx="180" cy="153" rx="36" ry="26" fill="#ffe4ab"/>
+      <path d="M164 142q1-8 16-8t16 8q-1 9-16 14-14-5-16-14" fill="#513624"/>
+      <ellipse cx="175" cy="140" rx="7" ry="3" fill="#785640"/>
+      <path d="M180 155v8q-10 12-20 1m20-1q10 12 21 0" fill="none" stroke="#80512c" stroke-width="3" stroke-linecap="round"/>
+      <ellipse class="mouth" cx="180" cy="169" rx="10" ry="5" fill="#75482b"/><g class="sensor"><circle cx="105" cy="144" r="7" fill="#688a78" stroke="#f4d18e" stroke-width="2"/><circle cx="105" cy="144" r="2.5" fill="#c7f5de"/></g></g><path d="M158 189q23 10 51-1l-2 9q-25 11-49 0z" fill="url(#metal)" stroke="#4c6856" stroke-width="1.5"/>
+      <path d="M163 193l3 5m8-3 1 5m22-6-1 5" stroke="#bce3c8" stroke-width="2" stroke-linecap="round"/><circle cx="184" cy="202" r="8" fill="#d69a42" stroke="#fff1bc" stroke-width="2"/>
+    </svg>
+
