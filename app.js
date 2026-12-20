@@ -1,170 +1,155 @@
-const $ = id => document.getElementById(id);
-const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+const el = id => document.getElementById(id);
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 const synth = window.speechSynthesis;
-let enabled = false, speaking = false, listening = false, recognition = null;
-let current = "welcome", lastPrompt = "Hola, soy Locky. ¿Cómo te sientes hoy?";
-let generation = 0, restart = null, breathTimer = null;
+let active = false, ready = false, speaking = false, listening = false;
+let recognition = null, retry = null, watchdog = null, breathTimer = null, turn = 0, topic = "mood";
 const normalize = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-function state(label, mode = "") {
-  $("status-text").textContent = label;
-  $("stage").className = "stage" + (mode ? " " + mode : "");
+function display(label, mode = "") {
+  el("status").textContent = label;
+  el("stage").className = "stage" + (mode ? " " + mode : "");
 }
-function clearRestart() { clearTimeout(restart); restart = null; }
-function listen() {
-  if (!enabled || speaking || listening || !recognition) return;
-  try { recognition.start(); }
-  catch { if (enabled) restart = setTimeout(listen, 500); }
-}
-function say(text) {
-  lastPrompt = text;
-  $("prompt").textContent = text;
-  $("hint").textContent = "";
-  clearRestart();
-  const token = ++generation;
-  if (recognition && listening) { try { recognition.abort(); } catch {} }
-  if (synth) synth.cancel();
-  speaking = false;
-  if (!enabled || !synth || !window.SpeechSynthesisUtterance) {
-    state(enabled && recognition ? "Escuchando" : "Listo", enabled && recognition ? "listening" : "");
-    if (enabled) restart = setTimeout(listen, 400);
-    return;
-  }
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = "es-ES"; utterance.rate = 0.9; utterance.pitch = 1.08;
-  const voices = synth.getVoices();
-  const voice = voices.find(v => /^es[-_]/i.test(v.lang) && v.localService) || voices.find(v => /^es/i.test(v.lang));
-  if (voice) utterance.voice = voice;
-  speaking = true; state("Locky está hablando", "speaking");
-  const finish = () => {
-    if (token !== generation) return;
-    speaking = false;
-    state(enabled && recognition ? "Te escucho" : "Listo", enabled && recognition ? "listening" : "");
-    if (enabled) restart = setTimeout(listen, 450);
-  };
-  utterance.onend = finish; utterance.onerror = finish;
-  synth.speak(utterance);
-}
+function clearTimers() { clearTimeout(retry); clearTimeout(watchdog); }
 function stop() {
-  enabled = false; speaking = false; generation++;
-  clearRestart(); clearInterval(breathTimer); breathTimer = null;
+  active = false; ready = false; speaking = false; listening = false; turn++;
+  clearTimers(); clearTimeout(breathTimer);
   if (synth) synth.cancel();
   if (recognition) { try { recognition.abort(); } catch {} }
-  listening = false;
-  $("toggle-text").textContent = "Hablar con Locky";
-  $("notice").textContent = "Micrófono detenido.";
-  state("En pausa");
+  el("toggle").setAttribute("aria-pressed", "false");
+  el("toggle-label").textContent = "Hablar con Locky";
+  display("Toca para conversar");
 }
-if (Recognition) {
-  recognition = new Recognition();
-  recognition.lang = "es-ES"; recognition.continuous = false; recognition.interimResults = false;
-  recognition.onstart = () => {
-    listening = true;
-    if (!enabled || speaking) { try { recognition.abort(); } catch {} return; }
-    state("Te escucho", "listening");
-    $("notice").textContent = "Habla cuando quieras. Di «pausa» para detener el micrófono.";
-  };
-  recognition.onresult = event => {
-    if (!enabled || speaking) return;
-    const result = event.results[event.resultIndex];
-    if (result && result.isFinal) respond(result[0].transcript);
-  };
-  recognition.onerror = event => {
-    if (["not-allowed","service-not-allowed","audio-capture"].includes(event.error)) {
-      stop(); state("Micrófono no disponible");
-      $("notice").textContent = "Revisa el permiso del micrófono o usa la alternativa de texto.";
-      $("fallback").open = true;
-    } else if (event.error === "network") {
-      stop(); state("Voz no disponible");
-      $("notice").textContent = "El reconocimiento de voz necesita conexión en este navegador.";
-      $("fallback").open = true;
-    }
-  };
-  recognition.onend = () => {
-    listening = false;
-    if (enabled && !speaking) { clearRestart(); restart = setTimeout(listen, 500); }
-  };
+function scheduleListen() {
+  clearTimeout(retry);
+  if (!active || !ready || speaking || listening || !recognition || topic === "breath") return;
+  retry = setTimeout(() => {
+    if (!active || !ready || speaking || listening) return;
+    try { recognition.start(); }
+    catch { display("No se pudo iniciar el micrófono. Intenta de nuevo."); stop(); }
+  }, 350);
 }
-function askWelcome() {
-  current = "mood";
-  say("Hola, soy Locky. ¿Cómo te sientes hoy? Puedes decir tranquilo, triste, ansioso o lo que te salga.");
+function speak(text) {
+  const id = ++turn;
+  el("caption").textContent = text;
+  if (recognition && listening) { try { recognition.abort(); } catch {} }
+  clearTimers();
+  if (!active || !synth || !window.SpeechSynthesisUtterance) {
+    speaking = false;
+    display("La voz de salida no está disponible.");
+    scheduleListen(); return;
+  }
+  synth.cancel();
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = "es-ES"; utterance.rate = 0.92;
+  const voices = synth.getVoices();
+  const voice = voices.find(v => /^es/i.test(v.lang) && v.localService) || voices.find(v => /^es/i.test(v.lang));
+  if (voice) utterance.voice = voice;
+  speaking = true; display("Locky está hablando", "speaking");
+  const finish = () => {
+    if (id !== turn) return;
+    clearTimeout(watchdog); speaking = false;
+    display(ready ? "Te escucho" : "Esperando permiso del micrófono", ready ? "listening" : "");
+    scheduleListen();
+  };
+  utterance.onend = finish;
+  utterance.onerror = () => {
+    if (id !== turn) return;
+    finish(); el("status").textContent = "No se pudo reproducir la voz. Revisa el volumen y la voz del navegador.";
+  };
+  watchdog = setTimeout(finish, Math.max(12000, text.length * 140));
+  synth.speak(utterance);
 }
 function respond(raw) {
   const t = normalize(raw.trim());
   if (!t) return;
-  if (/^(pausa|detente|para|parar|silencio|adios)$/.test(t)) { stop(); $("prompt").textContent = "Tomamos una pausa."; return; }
-  if (/^(repite|repetir|otra vez)$/.test(t)) { say(lastPrompt); return; }
+  if (/^(para|pausa|detente|silencio|adios|parar)$/.test(t)) { stop(); return; }
+  if (/^(repite|repetir|otra vez)$/.test(t)) { speak(el("caption").textContent); return; }
   if (/suicid|matarme|hacerme dano|quitarme la vida|no quiero vivir|autolesion/.test(t)) {
-    current = "support";
-    say("Siento que estés pasando por esto. Si estás en peligro inmediato, llama a emergencias de tu país o acude a urgencias. Contacta ahora a alguien de confianza si puedes. ¿Puedes estar con alguien en este momento?");
-    return;
+    topic = "support";
+    speak("Siento que estés pasando por esto. Si estás en peligro inmediato, llama a emergencias de tu país o acude a urgencias. Si puedes, contacta ahora a alguien de confianza. ¿Puedes estar con alguien?"); return;
   }
-  if (/respirar|respiracion|ansiedad|ansioso|panico|nervios/.test(t) && current !== "breathing") {
-    current = "breath-offer";
-    say("Podemos hacer una pausa de respiración suave. ¿Quieres probar conmigo? Di sí o no.");
-    return;
+  if (/ayuda|apoyo|terapeuta|profesional/.test(t)) {
+    topic = "support";
+    speak("Puedes hablar con alguien de confianza o con un profesional de salud mental. Si estás en peligro inmediato, llama a emergencias de tu país. ¿Quieres contarme qué apoyo necesitas?"); return;
   }
-  if (current === "breath-offer") {
-    if (/\b(si|vale|claro|quiero|ok)\b/.test(t)) {
-      current = "breathing"; breathSequence(); return;
-    }
-    current = "mood"; say("Está bien. ¿Qué te ayudaría más en este momento?"); return;
+  if (topic === "offer" && /\b(si|vale|claro|quiero|ok)\b/.test(t)) {
+    topic = "breath";
+    const steps = ["Inhala suavemente.", "Exhala despacio.", "Inhala suavemente.", "Exhala despacio. Terminamos. ¿Cómo te sientes ahora?"];
+    let n = 0;
+    const step = () => {
+      if (!active || topic !== "breath") return;
+      speak(steps[n++]);
+      if (n < steps.length) breathTimer = setTimeout(step, 5500);
+      else { topic = "detail"; }
+    };
+    step(); return;
   }
-  if (/ayuda|apoyo|profesional|terapeuta/.test(t)) {
-    current = "support";
-    say("Puede ayudarte hablar con una persona de confianza o un profesional de salud mental. Si estás en peligro inmediato, llama a emergencias de tu país. Puedes encontrar líneas de ayuda en find a helpline punto com. ¿Quieres seguir conversando?");
-    return;
+  if (/respirar|respiracion|ansiedad|ansioso|panico|nervios/.test(t)) {
+    topic = "offer"; speak("Podemos respirar suavemente juntos. ¿Quieres probar?"); return;
   }
-  if (current === "mood") {
-    current = "detail";
-    say("Gracias por contármelo. ¿Qué crees que ha influido en cómo te sientes hoy?");
-  } else if (current === "detail") {
-    current = "next";
-    say("Gracias por compartirlo. ¿Prefieres respirar conmigo, buscar apoyo o seguir conversando?");
-  } else if (current === "next") {
-    current = "detail";
-    say("Podemos seguir a tu ritmo. ¿Qué necesitas en este momento?");
-  } else {
-    current = "mood"; say("Te escucho. ¿Cómo te sientes ahora?");
+  if (/triste|llor|deprim|vacio|solo|sola/.test(t)) {
+    topic = "detail"; speak("Gracias por decirme cómo te sientes. Debe ser difícil. ¿Quieres contarme qué ha pasado hoy?"); return;
   }
+  if (/cansad|agotad|dormir|insomnio/.test(t)) {
+    topic = "detail"; speak("Suena a que necesitas descansar. ¿Qué crees que te está quitando energía?"); return;
+  }
+  if (/feliz|alegre|bien|tranquilo|tranquila/.test(t)) {
+    topic = "detail"; speak("Me alegra saberlo. ¿Qué te ha ayudado a sentirte así?"); return;
+  }
+  if (topic === "mood") {
+    topic = "detail"; speak("Gracias por contármelo. ¿Qué crees que ha influido en cómo te sientes hoy?"); return;
+  }
+  if (topic === "detail") {
+    topic = "next"; speak("Te escucho. ¿Prefieres seguir hablando, hacer una pausa o buscar apoyo?"); return;
+  }
+  topic = "detail"; speak("Gracias por compartirlo. ¿Qué necesitas en este momento?");
 }
-function breathSequence() {
-  clearInterval(breathTimer);
-  let step = 0;
-  function next() {
-    if (current !== "breathing") { clearInterval(breathTimer); return; }
-    if (step >= 6) {
-      clearInterval(breathTimer); breathTimer = null; current = "next";
-      say("Terminamos la pausa. ¿Cómo te sientes ahora?"); return;
+if (SpeechRecognition) {
+  recognition = new SpeechRecognition();
+  recognition.lang = "es-ES"; recognition.continuous = false; recognition.interimResults = false;
+  recognition.onstart = () => { listening = true; if (!active || speaking) { try { recognition.abort(); } catch {} } else display("Te escucho", "listening"); };
+  recognition.onresult = event => {
+    if (active && !speaking) {
+      const result = event.results[event.resultIndex];
+      if (result && result.isFinal) respond(result[0].transcript);
     }
-    say(step % 2 === 0 ? "Inhala suavemente." : "Exhala despacio.");
-    step++;
-  }
-  next(); breathTimer = setInterval(next, 4000);
+  };
+  recognition.onerror = event => {
+    listening = false;
+    if (["not-allowed","service-not-allowed","audio-capture","network"].includes(event.error)) {
+      stop(); display("Micrófono o reconocimiento no disponible. Revisa el permiso del navegador.");
+      el("fallback").hidden = false;
+    }
+  };
+  recognition.onend = () => { listening = false; scheduleListen(); };
 }
-$("toggle").addEventListener("click", () => {
-  if (enabled) { stop(); return; }
-  enabled = true; $("toggle-text").textContent = "Detener voz";
-  if (!recognition) {
-    $("notice").textContent = "Este navegador no reconoce voz. Puedes responder por texto.";
-    $("fallback").open = true;
-  } else $("notice").textContent = "Permite el micrófono cuando tu navegador lo solicite.";
-  askWelcome();
+el("toggle").addEventListener("click", async () => {
+  if (active) { stop(); return; }
+  active = true; topic = "mood";
+  el("toggle").setAttribute("aria-pressed", "true");
+  el("toggle-label").textContent = "Detener conversación";
+  speak("Hola, soy Locky. ¿Cómo te sientes hoy?");
+  if (!recognition || !navigator.mediaDevices?.getUserMedia) {
+    stop(); display("Este navegador no permite conversar por voz aquí. Abre la página en otro navegador.");
+    el("fallback").hidden = false; return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+    stream.getTracks().forEach(track => track.stop());
+    if (!active) return;
+    ready = true; scheduleListen();
+  } catch {
+    if (!active) return;
+    stop(); display("Permite el micrófono en el navegador para conversar.");
+    el("fallback").hidden = false;
+  }
 });
-$("repeat").addEventListener("click", () => {
-  if (!enabled) { enabled = true; $("toggle-text").textContent = "Detener voz"; }
-  say(lastPrompt);
-  if (!recognition) $("fallback").open = true;
-});
-$("text-form").addEventListener("submit", event => {
+el("text-form").addEventListener("submit", event => {
   event.preventDefault();
-  const value = $("text-input").value.trim();
+  const value = el("text-input").value.trim();
   if (!value) return;
-  $("text-input").value = "";
+  el("text-input").value = "";
+  if (!active) { active = true; el("toggle-label").textContent = "Detener conversación"; el("toggle").setAttribute("aria-pressed","true"); }
   respond(value);
 });
-if (!recognition) {
-  $("notice").textContent = "El reconocimiento de voz no está disponible en este navegador.";
-  $("fallback").open = true;
-}
 window.addEventListener("pagehide", stop);
 
