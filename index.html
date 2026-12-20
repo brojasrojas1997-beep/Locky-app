@@ -1,16 +1,25 @@
-<!doctype html>
-<html lang="es">
-<head>
-<meta charset="utf-8">
+<!doctype html><html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#f6f3eb">
-<title>Locky · Tu compañero de voz</title>
-<link rel="stylesheet" href="styles.css">
-</head>
-<body>
-<main class="room">
-  <div class="wordmark" aria-label="Locky">Locky <span>✦</span></div>
-  <div class="stage" id="stage"><svg viewBox="0 0 360 300" role="img" aria-label="Cachorro golden retriever sentado">
+<meta name="theme-color" content="#192720"><title>Locky · Voz</title>
+<style>:root{font-family:"Segoe UI",system-ui,sans-serif;color:#f7ecd7;background:#192720;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;min-height:100dvh;background:radial-gradient(ellipse at 50% 42%,#526b55 0%,#304739 38%,#192720 78%);overflow-x:hidden}
+.room{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center}
+.stage{position:relative;width:min(590px,88vw,67vh);aspect-ratio:1/1;display:grid;place-items:center;isolation:isolate}
+.stage::before{content:"";position:absolute;inset:8%;border-radius:50%;background:radial-gradient(ellipse,#e9bd7040 0%,#d1a35318 42%,transparent 71%);z-index:-1;filter:blur(12px)}
+.stage svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 18px 17px #111c1680);animation:float 4s ease-in-out infinite}
+.head{transform-origin:180px 175px;animation:head-idle 5s ease-in-out infinite}.tail{transform-origin:238px 232px;animation:wag 1.8s ease-in-out infinite}.eyes{transform-origin:180px 124px;animation:blink 5.5s linear infinite}.mouth{opacity:0;transform-origin:180px 169px}.sensor{animation:glow 2.8s ease-in-out infinite}
+.stage.listening .head{animation:listen 2.2s ease-in-out infinite}.stage.listening .tail{animation-duration:.7s}.stage.speaking .mouth{opacity:1;animation:talk .23s ease-in-out infinite alternate}.stage.speaking .tail{animation-duration:.9s}
+.stage.listening::before{animation:pulse 2s ease-in-out infinite;background:radial-gradient(ellipse,#c3eb9e55 0%,#a7d99122 45%,transparent 72%)}
+.controls{display:flex;align-items:center;flex-direction:column;gap:12px;margin-top:8px;max-width:460px}
+button{font:600 15px system-ui;cursor:pointer;border:0;border-radius:40px;padding:13px 22px;background:#f4dfb6;color:#293d31;box-shadow:0 4px 18px #13231b44}
+button:hover{background:#ffedc9}button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #f7cd7e;outline-offset:4px}
+button[aria-pressed=true]{background:#b8d5b9}#status{font-size:14px;color:#e5e9d8;line-height:1.45;margin:0}#notice{font-size:12px;color:#c5d0bf;line-height:1.45;margin:0}
+#fallback{font-size:13px;color:#e0e5d7}summary{cursor:pointer}form{display:flex;gap:7px;margin-top:8px}input{min-width:0;border:1px solid #9bae99;border-radius:12px;padding:10px;font:inherit;background:#263a2e;color:white}form button{padding:9px 14px}
+[hidden]{display:none!important}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@keyframes float{50%{transform:translateY(-5px)}}@keyframes head-idle{50%{transform:rotate(2deg)}}@keyframes listen{50%{transform:rotate(-7deg)}}@keyframes wag{50%{transform:rotate(-13deg)}}@keyframes blink{0%,43%,47%,100%{transform:scaleY(1)}45%{transform:scaleY(.08)}}@keyframes talk{to{transform:scale(.85,1.35)}}@keyframes glow{50%{filter:drop-shadow(0 0 4px #a5f8ca)}}@keyframes pulse{50%{transform:scale(1.12);opacity:.7}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important}}
+</style></head><body>
+<main class="room"><div id="stage" class="stage"><svg viewBox="63 30 242 262" role="img" aria-label="Cachorro golden retriever sentado">
       <defs>
         <linearGradient id="fur" x2=".8" y2="1"><stop stop-color="#f8ce79"/><stop offset="1" stop-color="#d98b36"/></linearGradient>
         <linearGradient id="lightfur" x2=".8" y2="1"><stop stop-color="#ffe2a1"/><stop offset="1" stop-color="#eeb657"/></linearGradient>
@@ -19,8 +28,8 @@
         <linearGradient id="metal" x1="0" y1="0" x2=".2" y2="1"><stop stop-color="#b6cebd"/><stop offset=".25" stop-color="#73947f"/><stop offset=".52" stop-color="#405f50"/><stop offset=".8" stop-color="#829e89"/><stop offset="1" stop-color="#344b41"/></linearGradient>
         <radialGradient id="iris" cx=".32" cy=".25"><stop stop-color="#9c7548"/><stop offset=".65" stop-color="#523722"/><stop offset="1" stop-color="#30231a"/></radialGradient>
       </defs>
-      <circle cx="185" cy="145" r="127" fill="url(#halo)"/>
-      <path d="M66 107l3-10 3 10 10 3-10 3-3 10-3-10-10-3zm220 23 3-8 3 8 8 3-8 3-3 8-3-8-8-3z" fill="#fff5da"/>
+      
+      
       <ellipse cx="187" cy="275" rx="105" ry="13" fill="#d9ad68" opacity=".46"/>
       <path class="tail" d="M235 225q53 9 48-31 31 39-33 58z" fill="url(#fur)"/>
       <path d="M135 179q-23 23-26 65-2 29 28 31h93q28-3 22-33-6-44-31-65z" fill="url(#fur)"/>
@@ -41,22 +50,168 @@
       <path d="M180 155v8q-10 12-20 1m20-1q10 12 21 0" fill="none" stroke="#80512c" stroke-width="3" stroke-linecap="round"/>
       <ellipse class="mouth" cx="180" cy="169" rx="10" ry="5" fill="#75482b"/><g class="sensor"><circle cx="105" cy="144" r="7" fill="#688a78" stroke="#f4d18e" stroke-width="2"/><circle cx="105" cy="144" r="2.5" fill="#c7f5de"/></g></g><path d="M158 189q23 10 51-1l-2 9q-25 11-49 0z" fill="url(#metal)" stroke="#4c6856" stroke-width="1.5"/>
       <path d="M163 193l3 5m8-3 1 5m22-6-1 5" stroke="#bce3c8" stroke-width="2" stroke-linecap="round"/><circle cx="184" cy="202" r="8" fill="#d69a42" stroke="#fff1bc" stroke-width="2"/>
-    </svg></div>
-  <div class="conversation">
-    <p class="status" id="status"><span class="dot"></span> <span id="status-text">Listo para acompañarte</span></p>
-    <h1 id="prompt" aria-live="polite">Hola, soy Locky.</h1>
-    <p id="hint">Activa la conversación y te hablaré con mi voz.</p>
-    <div class="controls">
-      <button id="toggle" class="primary"><span aria-hidden="true">🎙</span> <span id="toggle-text">Hablar con Locky</span></button>
-      <button id="repeat" class="secondary" aria-label="Repetir la pregunta" title="Repetir la pregunta">↻</button>
-    </div>
-    <p id="notice" role="status">El navegador solicitará acceso al micrófono. El reconocimiento puede enviar tu voz a su proveedor.</p>
-    <details id="fallback"><summary>Alternativa de texto</summary>
-      <form id="text-form"><label for="text-input">Escribe tu respuesta</label><div class="text-row"><input id="text-input" maxlength="1200" autocomplete="off" required><button>Enviar</button></div></form>
-    </details>
-  </div>
-  <p class="footnote">Locky acompaña tu bienestar. No sustituye a un profesional de salud mental.</p>
-</main>
-<script src="app.js"></script>
-</body></html>
-
+    </svg>
+</div>
+<div class="controls"><button id="toggle" aria-pressed="false" aria-describedby="notice">
+<span aria-hidden="true">🎙</span> <span id="toggle-label">Hablar con Locky</span></button>
+<p id="status" role="status">Toca para conversar</p>
+<p id="notice">El navegador puede enviar tu voz a su proveedor para reconocerla.</p>
+<p id="caption" class="sr" aria-live="polite"></p>
+<details id="fallback" hidden><summary>Responder por texto</summary>
+<form id="text-form"><label class="sr" for="text-input">Tu respuesta</label>
+<input id="text-input" required maxlength="1200"><button>Enviar</button></form></details>
+</div></main><script>const el = id => document.getElementById(id);
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+const synth = window.speechSynthesis;
+let active = false, ready = false, speaking = false, listening = false;
+let recognition = null, retry = null, watchdog = null, breathTimer = null, turn = 0, topic = "mood";
+const normalize = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+function display(label, mode = "") {
+  el("status").textContent = label;
+  el("stage").className = "stage" + (mode ? " " + mode : "");
+}
+function clearTimers() { clearTimeout(retry); clearTimeout(watchdog); }
+function stop() {
+  active = false; ready = false; speaking = false; listening = false; turn++;
+  clearTimers(); clearTimeout(breathTimer);
+  if (synth) synth.cancel();
+  if (recognition) { try { recognition.abort(); } catch {} }
+  el("toggle").setAttribute("aria-pressed", "false");
+  el("toggle-label").textContent = "Hablar con Locky";
+  display("Toca para conversar");
+}
+function scheduleListen() {
+  clearTimeout(retry);
+  if (!active || !ready || speaking || listening || !recognition || topic === "breath") return;
+  retry = setTimeout(() => {
+    if (!active || !ready || speaking || listening) return;
+    try { recognition.start(); }
+    catch { display("No se pudo iniciar el micrófono. Intenta de nuevo."); stop(); }
+  }, 350);
+}
+function speak(text) {
+  const id = ++turn;
+  el("caption").textContent = text;
+  if (recognition && listening) { try { recognition.abort(); } catch {} }
+  clearTimers();
+  if (!active || !synth || !window.SpeechSynthesisUtterance) {
+    speaking = false;
+    display("La voz de salida no está disponible.");
+    scheduleListen(); return;
+  }
+  synth.cancel();
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = "es-ES"; utterance.rate = 0.92;
+  const voices = synth.getVoices();
+  const voice = voices.find(v => /^es/i.test(v.lang) && v.localService) || voices.find(v => /^es/i.test(v.lang));
+  if (voice) utterance.voice = voice;
+  speaking = true; display("Locky está hablando", "speaking");
+  const finish = () => {
+    if (id !== turn) return;
+    clearTimeout(watchdog); speaking = false;
+    display(ready ? "Te escucho" : "Esperando permiso del micrófono", ready ? "listening" : "");
+    scheduleListen();
+  };
+  utterance.onend = finish;
+  utterance.onerror = () => {
+    if (id !== turn) return;
+    finish(); el("status").textContent = "No se pudo reproducir la voz. Revisa el volumen y la voz del navegador.";
+  };
+  watchdog = setTimeout(finish, Math.max(12000, text.length * 140));
+  synth.speak(utterance);
+}
+function respond(raw) {
+  const t = normalize(raw.trim());
+  if (!t) return;
+  if (/^(para|pausa|detente|silencio|adios|parar)$/.test(t)) { stop(); return; }
+  if (/^(repite|repetir|otra vez)$/.test(t)) { speak(el("caption").textContent); return; }
+  if (/suicid|matarme|hacerme dano|quitarme la vida|no quiero vivir|autolesion/.test(t)) {
+    topic = "support";
+    speak("Siento que estés pasando por esto. Si estás en peligro inmediato, llama a emergencias de tu país o acude a urgencias. Si puedes, contacta ahora a alguien de confianza. ¿Puedes estar con alguien?"); return;
+  }
+  if (/ayuda|apoyo|terapeuta|profesional/.test(t)) {
+    topic = "support";
+    speak("Puedes hablar con alguien de confianza o con un profesional de salud mental. Si estás en peligro inmediato, llama a emergencias de tu país. ¿Quieres contarme qué apoyo necesitas?"); return;
+  }
+  if (topic === "offer" && /\b(si|vale|claro|quiero|ok)\b/.test(t)) {
+    topic = "breath";
+    const steps = ["Inhala suavemente.", "Exhala despacio.", "Inhala suavemente.", "Exhala despacio. Terminamos. ¿Cómo te sientes ahora?"];
+    let n = 0;
+    const step = () => {
+      if (!active || topic !== "breath") return;
+      speak(steps[n++]);
+      if (n < steps.length) breathTimer = setTimeout(step, 5500);
+      else { topic = "detail"; }
+    };
+    step(); return;
+  }
+  if (/respirar|respiracion|ansiedad|ansioso|panico|nervios/.test(t)) {
+    topic = "offer"; speak("Podemos respirar suavemente juntos. ¿Quieres probar?"); return;
+  }
+  if (/triste|llor|deprim|vacio|solo|sola/.test(t)) {
+    topic = "detail"; speak("Gracias por decirme cómo te sientes. Debe ser difícil. ¿Quieres contarme qué ha pasado hoy?"); return;
+  }
+  if (/cansad|agotad|dormir|insomnio/.test(t)) {
+    topic = "detail"; speak("Suena a que necesitas descansar. ¿Qué crees que te está quitando energía?"); return;
+  }
+  if (/feliz|alegre|bien|tranquilo|tranquila/.test(t)) {
+    topic = "detail"; speak("Me alegra saberlo. ¿Qué te ha ayudado a sentirte así?"); return;
+  }
+  if (topic === "mood") {
+    topic = "detail"; speak("Gracias por contármelo. ¿Qué crees que ha influido en cómo te sientes hoy?"); return;
+  }
+  if (topic === "detail") {
+    topic = "next"; speak("Te escucho. ¿Prefieres seguir hablando, hacer una pausa o buscar apoyo?"); return;
+  }
+  topic = "detail"; speak("Gracias por compartirlo. ¿Qué necesitas en este momento?");
+}
+if (SpeechRecognition) {
+  recognition = new SpeechRecognition();
+  recognition.lang = "es-ES"; recognition.continuous = false; recognition.interimResults = false;
+  recognition.onstart = () => { listening = true; if (!active || speaking) { try { recognition.abort(); } catch {} } else display("Te escucho", "listening"); };
+  recognition.onresult = event => {
+    if (active && !speaking) {
+      const result = event.results[event.resultIndex];
+      if (result && result.isFinal) respond(result[0].transcript);
+    }
+  };
+  recognition.onerror = event => {
+    listening = false;
+    if (["not-allowed","service-not-allowed","audio-capture","network"].includes(event.error)) {
+      stop(); display("Micrófono o reconocimiento no disponible. Revisa el permiso del navegador.");
+      el("fallback").hidden = false;
+    }
+  };
+  recognition.onend = () => { listening = false; scheduleListen(); };
+}
+el("toggle").addEventListener("click", async () => {
+  if (active) { stop(); return; }
+  active = true; topic = "mood";
+  el("toggle").setAttribute("aria-pressed", "true");
+  el("toggle-label").textContent = "Detener conversación";
+  speak("Hola, soy Locky. ¿Cómo te sientes hoy?");
+  if (!recognition || !navigator.mediaDevices?.getUserMedia) {
+    stop(); display("Este navegador no permite conversar por voz aquí. Abre la página en otro navegador.");
+    el("fallback").hidden = false; return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+    stream.getTracks().forEach(track => track.stop());
+    if (!active) return;
+    ready = true; scheduleListen();
+  } catch {
+    if (!active) return;
+    stop(); display("Permite el micrófono en el navegador para conversar.");
+    el("fallback").hidden = false;
+  }
+});
+el("text-form").addEventListener("submit", event => {
+  event.preventDefault();
+  const value = el("text-input").value.trim();
+  if (!value) return;
+  el("text-input").value = "";
+  if (!active) { active = true; el("toggle-label").textContent = "Detener conversación"; el("toggle").setAttribute("aria-pressed","true"); }
+  respond(value);
+});
+window.addEventListener("pagehide", stop);
+</script></body></html>
