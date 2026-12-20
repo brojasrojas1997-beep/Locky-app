@@ -1,24 +1,20 @@
 # Locky
 
-Primer prototipo web de un compañero de bienestar emocional.
+Compañero web de bienestar emocional con un cachorro golden animado.
 
-## Abrir
+## Uso
 
-Abre `index.html` en un navegador moderno. No requiere instalación ni servidor.
+Abre la web mediante HTTPS y pulsa «Hablar con Locky». Permite el acceso al micrófono cuando el navegador lo solicite. Locky hace preguntas en voz alta y escucha las respuestas.
 
-## Funciones
+Puedes decir «repite», «pausa», «respirar» o «buscar apoyo». Hay una alternativa de texto si el reconocimiento de voz no está disponible.
 
-- Conversación guiada con respuestas locales por palabras clave.
-- Registro de emociones y notas guardado en el navegador.
-- Ejercicio de respiración con ciclos de cuatro segundos.
-- Recursos para buscar apoyo humano.
-- Diseño adaptable a móviles y preferencia de movimiento reducido.
+## Compatibilidad y privacidad
+
+La voz depende de las funciones de reconocimiento y síntesis del navegador. Algunos navegadores envían el audio a un proveedor remoto para reconocerlo. El sitio no guarda las conversaciones. La síntesis puede variar según las voces instaladas.
 
 ## Alcance
 
-Este prototipo no integra un modelo de IA ni un servicio clínico. Las respuestas son limitadas y pueden no reconocer situaciones de crisis. No debe utilizarse para diagnóstico ni emergencias. Los registros se guardan en el almacenamiento local del navegador, sin sincronización entre dispositivos. Evita introducir información sensible en dispositivos compartidos.
+Las respuestas son guiadas mediante reglas locales. No hay un modelo de IA conectado. Locky no ofrece diagnóstico ni atención de emergencia y sus reglas pueden omitir señales de crisis. Ante peligro inmediato, contacta con los servicios de emergencia locales.
 
-## Publicación
-
-Los archivos `index.html`, `styles.css` y `app.js` pueden alojarse juntos en un servicio de páginas estáticas, incluido GitHub Pages. Para publicarlos allí, coloca los archivos en la raíz de la fuente de publicación del repositorio y habilita Pages desde la configuración del repositorio.
+El personaje es una ilustración vectorial original con animación de escucha, habla, parpadeo y cola.
 
