@@ -39,11 +39,11 @@ function model(x,y,z) {
   add(ell(x,y-2.38,z-.835,.11,.008,.043),9);
   add(ell(x,y-2.635,z-.862,.19*Math.max(.65,Math.min(1.13,.91+(y-2.635)*1.7)),.115,.145),6);
   for(const s of [-1,1]) {
-    const ex=x-s*.355,ey=y-2.87,ez=z-.605;
-    add(ell(ex,ey,ez,.235,.252,.165),7);
-    add(ell(ex,ey,ez-.047,.215,.233,.159),8);
-    add(ell(ex+.018,ey,ez-.173,.147,.164,.058),10);
-    add(ell(ex+.018,ey,ez-.209,.078,.106,.039),11);
+    const ex=x-s*.345,ey=y-2.87,ez=z-.625;
+    add(ell(ex,ey,ez,.190,.193,.130),7);
+    add(ell(ex,ey,ez-.036,.174,.176,.125),8);
+    add(ell(ex+.012,ey,ez-.132,.121,.135,.060),10);
+    add(ell(ex+.012,ey,ez-.170,.066,.088,.040),11);
   }
   material=id; return d;
 }
@@ -52,7 +52,7 @@ const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const fw=norm(-1.65,-.01,-7), right=norm(...cross(fw,[0,1,0])), up=cross(right,fw);
 const key=norm(-3,5,4), fill=norm(3,2,3), rim=norm(2,3,-4);
-const colors={1:[.87,.49,.15],2:[.96,.83,.62],3:[.69,.34,.075],4:[.055,.20,.64],5:[.78,.57,.27],6:[.17,.088,.055],7:[.18,.105,.052],8:[.96,.90,.76],9:[.32,.11,.08],10:[.15,.54,.12],11:[.018,.029,.019]};
+const colors={1:[.87,.49,.15],2:[.96,.83,.62],3:[.69,.34,.075],4:[.055,.20,.64],5:[.78,.57,.27],6:[.17,.088,.055],7:[.18,.105,.052],8:[.35,.22,.11],9:[.32,.11,.08],10:[.25,.34,.12],11:[.018,.029,.019]};
 function hash(x,y,z) { const t=Math.sin(x*127.1+y*311.7+z*74.7)*43758.5453; return t-Math.floor(t); }
 for(let y=0;y<N;y++) for(let x=0;x<N;x++) {
   const u=(x+.5-N/2)/N,v=(N/2-y-.5)/N;
@@ -79,17 +79,18 @@ for(let y=0;y<N;y++) for(let x=0;x<N;x++) {
       const diffuse=Math.max(0,dot(n,key)), second=Math.max(0,dot(n,fill)), back=Math.max(0,dot(n,rim))**1.3;
       const rough=id===11?.12:id===10?.19:id===5||id===4?.25:id===6?.29:.72;
       const spec=Math.max(0,dot(n,half))**(140+(12-140)*rough)*(.65+(.08-.65)*rough);
-      const grain=id<=3?.90+hash(Math.floor(px*240),Math.floor(py*240),Math.floor(pz*240))*.19:1;
+      const grain=id<=3?.975+hash(Math.floor(px*240),Math.floor(py*240),Math.floor(pz*240))*.05:1;
       let base=colors[id].slice();
       if(id===5 && pz>.54 && ((Math.abs(px+.035)<.012&&Math.abs(py-1.91)<.07)||(Math.abs(px)<.045&&Math.abs(py-1.85)<.012))) base=base.map(a=>a*.4);
-      if(id===10) { const f=hash(Math.floor(px*100),Math.floor(py*100),Math.floor(pz*100));base=[.05+.24*f,.25+.47*f,.09+.10*f]; }
+      if(id===6) {const d=((Math.abs(px)-.078)*42)**2+((py-2.65)*65)**2;base=base.map(a=>a*(1-.68*Math.exp(-d)));}
+      if(id===10) { const f=hash(Math.floor(px*100),Math.floor(py*100),Math.floor(pz*100));base=[.13+.27*f,.21+.27*f,.075+.085*f]; }
       const light=[.37*ao+diffuse*.83+.52*second*.28+back*.55,.40*ao+.83*diffuse*.83+.72*second*.28+.72*back*.55,.43*ao+.60*diffuse*.83+second*.28+.35*back*.55];
       rgb=base.map((a,i)=>255*Math.min(1,Math.max(0,a*light[i]*grain+spec))**.83);
       if((id===8||id===10||id===11)&&pz>.76) {
         const s=px<0?-1:1;
-        const gleam=Math.hypot(px-(s*.355-.057),py-2.932);
-        const small=Math.hypot(px-(s*.355+.040),py-2.819);
-        if(gleam<.026||small<.012) rgb=[250,246,219];
+        const gleam=Math.hypot(px-(s*.345-.047),py-2.915);
+        const small=Math.hypot(px-(s*.345+.024),py-2.833);
+        if(gleam<.020||small<.009) rgb=[250,246,219];
       }
     }
   }

@@ -1,26 +1,32 @@
-# Locky 3D
+# Locky
 
-Compañero golden animado con conversación guiada por voz.
+Locky es un compañero de conversación en español. La página ofrece voz local, respuestas guiadas y una opción de voz en línea cuando se inicia el servidor local con una clave de la API de OpenAI.
 
-## Conversar
+## Conversación local
 
-Abre https://brojasrojas1997-beep.github.io/Locky-app/. Pulsa «Hablar con Locky», «Descargar y preparar voz» y después «Activar micrófono». Permite el micrófono cuando se solicite.
+Abre https://brojasrojas1997-beep.github.io/Locky-app/ y pulsa «Hablar con Locky». Elige «Preparar conversación natural» y, cuando termine la preparación, «Activar micrófono».
 
-El medidor muestra la señal recibida. Cuando Locky transcriba una frase, aparecerá «Te oí decir». Puedes pulsar «Enviar frase ahora» si no detecta el final de la frase. La respuesta se muestra en pantalla y se puede repetir con «Oír respuesta».
+La primera preparación descarga Whisper, Qwen y una voz española de Piper. En conjunto pueden superar 600 MB. El navegador conserva los modelos en su almacenamiento cuando está disponible. El procesamiento de la conversación se realiza en el dispositivo. La velocidad depende del equipo.
 
-El primer uso descarga Whisper Tiny y Transformers.js desde Hugging Face y jsDelivr. Puede tardar varios minutos y ocupar decenas de MB. La transcripción se realiza en el dispositivo. El audio permanece en memoria y no se guarda. La voz de salida depende del navegador.
+El modo ligero usa reconocimiento local, respuestas guiadas y una voz española instalada en el navegador cuando esté disponible. La pantalla muestra la señal del micrófono, la transcripción y la respuesta. Puedes interrumpir a Locky o detener la conversación.
 
-Si el navegador integrado no ofrece acceso al micrófono, abre la web en Chrome o Edge. También hay una alternativa de texto.
+## Voz en línea opcional
 
-Las respuestas son guiadas mediante reglas locales. Locky no sustituye a un profesional de salud mental.
+Para usar la conversación de voz en tiempo real de OpenAI, necesitas una clave de la API con acceso al modelo Realtime. La API puede generar cargos independientes de cualquier suscripción de ChatGPT. Al elegir esta opción y confirmar, el audio se envía a OpenAI.
+
+Con Node.js 22 o posterior, configura `OPENAI_API_KEY` en el entorno de la terminal y ejecuta `node serve.js` desde esta carpeta. Abre http://127.0.0.1:4173/ y elige «Hablar con Locky» y «Voz en línea». La clave se utiliza solo en el servidor local. Puedes elegir otro modelo con la variable `LOCKY_REALTIME_MODEL`.
+
+En Windows, «Abrir Locky.cmd» inicia el servidor local si Node.js está instalado. Sin Node.js abre la versión local de voz sin conexión a la API de OpenAI.
 
 ## Desarrollo
 
-- app.js contiene la conversación guiada.
-- voice-local.js captura y segmenta el audio.
-- asr-worker.js transcribe con Whisper en un worker.
-- locky.frag y webgl.js dibujan el personaje.
-- render.js genera la imagen de respaldo.
-- build.js regenera index.html y voice.html.
+- `app.js` coordina la conversación y la interfaz.
+- `voice-local.js` captura y segmenta el audio.
+- `asr-worker.js`, `language-worker.js` y `speech-worker.js` ejecutan los modelos locales.
+- `local-ai.js` organiza la generación de respuestas y la reproducción de voz.
+- `realtime.js` y `serve.js` implementan la opción de voz en línea.
+- `locky.frag`, `webgl.js` y `render.js` generan el personaje y su imagen de respaldo.
 
-Ejecuta node build.js después de editar los archivos. Las pruebas simuladas se ejecutan con node --test voice.test.js app.test.js. Para servir la página localmente usa node serve.js.
+Ejecuta `node build.js` para regenerar las páginas. Las pruebas simuladas se ejecutan con `node --test *.test.js`. Para regenerar la imagen de respaldo, ejecuta primero `node render.js`.
+
+Locky ofrece acompañamiento conversacional y no sustituye la atención de profesionales de salud mental. Las respuestas de los modelos pueden contener errores.

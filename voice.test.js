@@ -52,3 +52,15 @@ test("no envía silencio con el botón manual",()=>{
   assert.equal(s.voice.flush(),false);
   assert.equal(s.sent.length,0);
 });
+
+test("una interrupción conserva el comienzo de la nueva frase",()=>{
+  const s=setup(); let interruptions=0;
+  s.voice.echoCancellation=true;
+  s.voice.canInterrupt=()=>true;
+  s.voice.onInterrupt=()=>{interruptions++;s.busy(false);};
+  s.busy(true);
+  for(let i=0;i<8;i++) s.voice.audio(new Float32Array(4096).fill(.05),48000);
+  assert.equal(interruptions,1);
+  assert.ok(s.voice.voiced>0);
+  assert.ok(s.voice.parts.length>0);
+});

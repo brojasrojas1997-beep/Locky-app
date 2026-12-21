@@ -1,41 +1,71 @@
-const test = require("node:test");
-const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const vm = require("node:vm");
-
-test("una frase reconocida recibe respuesta y se muestra al usuario", async () => {
-  const elements = new Map();
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const vm=require("node:vm");
+function setup() {
+  const elements=new Map(), spoken=[];
   function element(id) {
-    if (!elements.has(id)) elements.set(id, {
-      textContent: "", hidden: true, disabled: false, className: "", value: "",
-      handlers: {},
-      addEventListener(type, handler) { this.handlers[type] = handler; },
-      setAttribute() {}
-    });
+    if (!elements.has(id)) elements.set(id,{textContent:"",hidden:true,disabled:false,className:"",value:"",dataset:{},handlers:{},
+      addEventListener(type,handler){this.handlers[type]=handler;},setAttribute(){}});
     return elements.get(id);
   }
-  let voice;
-  const spoken = [];
-  class FakeVoice {
-    constructor(options) { this.options = options; this.ready = true; voice = this; }
-    async start() { this.running = true; return true; }
-    stop() { this.running = false; }
-    cancelLoad() {}
+  let voice, ai, speaker, remote;
+  class Voice {
+    constructor(options){this.options=options;this.ready=true;voice=this;}
+    async start(){this.running=true;return true;}
+    stop(){this.running=false;} cancelLoad(){} prepare(){this.options.onReady();}
   }
-  class Utterance { constructor(text) { this.text = text; } }
-  const speechSynthesis = { cancel() {}, getVoices: () => [], speak: u => spoken.push(u) };
-  const window = { speechSynthesis, SpeechSynthesisUtterance: Utterance, addEventListener() {} };
-  vm.runInNewContext(fs.readFileSync(__dirname + "/app.js", "utf8"), {
-    window, document: {getElementById: element}, LockyVoice: FakeVoice,
-    SpeechSynthesisUtterance: Utterance, setTimeout: () => 1, clearTimeout() {}, Date
+  class AI {
+    constructor(options){this.options=options;this.ready=true;ai=this;}
+    generate(messages,delta,done,error){this.request={messages,delta,done,error};}
+    cancel(){} dispose(){} prepare(){this.options.onReady();}
+  }
+  class Speaker {
+    constructor(options){this.options=options;this.ready=true;speaker=this;}
+    begin(){this.text="";} append(text){this.text+=text;spoken.push(text);}
+    finish(){this.options.onStart();this.options.onIdle();}
+    cancel(){} dispose(){} prepare(){this.options.onReady();}
+  }
+  class Realtime {
+    constructor(options){this.options=options;remote=this;}
+    stop(){} interrupt(){} async start(){return true;}
+  }
+  const window={location:{hostname:"example.com"},speechSynthesis:{cancel(){}},addEventListener(){}};
+  vm.runInNewContext(fs.readFileSync(__dirname+"/app.js","utf8"),{
+    window,document:{getElementById:element},LockyVoice:Voice,LockyLocalAI:AI,
+    LockyLocalSpeaker:Speaker,LockyRealtime:Realtime,setTimeout:()=>1,clearTimeout(){},Date
   });
-  element("toggle").handlers.click();
-  await element("voice-action").handlers.click();
-  assert.match(spoken[0].text, /Cómo te sientes/);
-  spoken[0].onend();
-  voice.options.onText("Estoy triste y con ansiedad");
-  assert.match(element("heard").textContent, /Estoy triste/);
-  assert.equal(element("heard").hidden, false);
-  assert.match(spoken[1].text, /respirar/);
-  assert.equal(element("caption").textContent, spoken[1].text);
+  return {element,spoken,get voice(){return voice;},get ai(){return ai;},get speaker(){return speaker;},get remote(){return remote;}};
+}
+test("la conversación usa contexto y muestra la respuesta",async()=>{
+  const s=setup();
+  s.element("toggle").handlers.click();
+  await s.element("voice-action").handlers.click();
+  assert.match(s.spoken[0],/Cómo te sientes/);
+  s.voice.options.onText("Estoy triste");
+  assert.match(s.element("heard").textContent,/Estoy triste/);
+  assert.equal(s.ai.request.messages.at(-1).content,"Estoy triste");
+  s.ai.request.delta("Te escucho. ");
+  s.ai.request.delta("¿Qué pasó hoy?");
+  s.ai.request.done();
+  assert.equal(s.element("caption").textContent,"Te escucho. ¿Qué pasó hoy?");
+  s.voice.options.onText("Tuve un día difícil");
+  assert.equal(s.ai.request.messages.at(-2).role,"assistant");
+  assert.equal(s.ai.request.messages.at(-1).content,"Tuve un día difícil");
+});
+test("una señal de crisis usa la respuesta de apoyo",async()=>{
+  const s=setup();
+  s.element("toggle").handlers.click(); await s.element("voice-action").handlers.click();
+  s.voice.options.onText("Quiero matarme");
+  assert.equal(s.ai.request,undefined);
+  assert.match(s.spoken.at(-1),/emergencias/);
+});
+test("la voz en línea requiere una elección explícita",()=>{
+  const s=setup();
+  s.element("toggle").handlers.click();
+  s.element("realtime-action").handlers.click();
+  assert.equal(s.element("cloud-consent").hidden,false);
+  assert.equal(s.element("voice-panel").hidden,true);
+  s.element("cloud-back").handlers.click();
+  assert.equal(s.element("voice-panel").hidden,false);
 });

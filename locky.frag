@@ -79,12 +79,12 @@ vec2 model(vec3 p) {
   float blink=1.-.94*exp(-pow(mod(clockTime+1.3,5.1)-2.55,2.)*850.);
   for(int side=0;side<2;side++) {
     float s=side==0?-1.:1.;
-    vec3 e=h-vec3(s*.355,2.87,.605);
+    vec3 e=h-vec3(s*.345,2.87,.625);
     e.y/=max(blink,.06);
-    dog=pick(dog,vec2(ell(e,vec3(.235,.252,.165)),7.));
-    dog=pick(dog,vec2(ell(e-vec3(0.,0.,.047),vec3(.215,.233,.159)),8.));
-    dog=pick(dog,vec2(ell(e-vec3(-.018,0.,.173),vec3(.147,.164,.058)),10.));
-    dog=pick(dog,vec2(ell(e-vec3(-.018,0.,.209),vec3(.078,.106,.039)),11.));
+    dog=pick(dog,vec2(ell(e,vec3(.190,.193,.130)),7.));
+    dog=pick(dog,vec2(ell(e-vec3(0.,0.,.036),vec3(.174,.176,.125)),8.));
+    dog=pick(dog,vec2(ell(e-vec3(-.012,0.,.132),vec3(.121,.135,.060)),10.));
+    dog=pick(dog,vec2(ell(e-vec3(-.012,0.,.170),vec3(.066,.088,.040)),11.));
   }
   return dog;
 }
@@ -147,18 +147,18 @@ void main() {
   if(id==5.) { base=vec3(.78,.57,.27); rough=.23; metallic=.76; }
   if(id==6.) { base=vec3(.17,.088,.055); rough=.29; }
   if(id==7.) { base=vec3(.18,.105,.052); rough=.40; }
-  if(id==8.) { base=vec3(.96,.90,.76); rough=.18; }
+  if(id==8.) { base=vec3(.35,.22,.11); rough=.20; }
   if(id==9.) { base=vec3(.32,.11,.08); rough=.52; }
   if(id==10.) {
     float fleck=noise(p*95.);
-    base=mix(vec3(.055,.25,.095),vec3(.29,.72,.19),fleck); rough=.19;
+    base=mix(vec3(.13,.21,.075),vec3(.40,.48,.16),fleck); rough=.20;
   }
   if(id==11.) { base=vec3(.018,.029,.019); rough=.12; }
   if(id<=3.) {
     float grain=noise(p*165.);
     float fibers=noise(p*vec3(82.,27.,82.));
-    base*=.86+.17*grain+.10*fibers;
-    n=normalize(n+vec3(grain-.5,fibers-.5,noise(p*121.)-.5)*.055);
+    base*=.96+.05*grain+.035*fibers;
+    n=normalize(n+vec3(grain-.5,fibers-.5,noise(p*121.)-.5)*.026);
     if(id==2. && p.y<.37 && p.z>.45) {
       float toe=abs(abs(p.x)-.32);
       base*=1.-.10*exp(-pow((toe-.073)*100.,2.));
@@ -169,6 +169,10 @@ void main() {
     float letter=max(abs(g.x+.035)-.012,abs(g.y)-.070);
     float foot=max(abs(g.x)-.045,abs(g.y+.060)-.012);
     if(min(letter,foot)<0. && p.z>.54) base*=.40;
+  }
+  if(id==6.) {
+    vec2 nostril=vec2(abs(p.x)-.078,p.y-2.65);
+    base*=1.-.68*exp(-dot(nostril*vec2(42.,65.),nostril*vec2(42.,65.)));
   }
   vec3 key=normalize(vec3(-3.,5.,4.)), fill=normalize(vec3(3.,2.,3.));
   vec3 rim=normalize(vec3(2.,3.,-4.));
@@ -189,10 +193,10 @@ void main() {
   }
   if((id==8. || id==10. || id==11.) && p.z>.76) {
     float s=p.x<0.?-1.:1.;
-    vec2 g=p.xy-vec2(s*.355-.057,2.932);
-    float gleam=1.-smoothstep(.021,.031,length(g));
-    vec2 g2=p.xy-vec2(s*.355+.040,2.819);
-    gleam=max(gleam,1.-smoothstep(.009,.015,length(g2)));
+    vec2 g=p.xy-vec2(s*.345-.047,2.915);
+    float gleam=1.-smoothstep(.014,.023,length(g));
+    vec2 g2=p.xy-vec2(s*.345+.024,2.833);
+    gleam=max(gleam,1.-smoothstep(.006,.011,length(g2)));
     color=mix(color,vec3(1.,.98,.86),gleam);
   }
   color=pow(clamp(color,0.,1.),vec3(.83));
