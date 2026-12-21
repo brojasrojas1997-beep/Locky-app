@@ -60,6 +60,19 @@ test("una señal de crisis usa la respuesta de apoyo",async()=>{
   assert.equal(s.ai.request,undefined);
   assert.match(s.spoken.at(-1),/emergencias/);
 });
+test("la muestra genera y reproduce una respuesta sin activar el micrófono",()=>{
+  const s=setup();
+  s.element("toggle").handlers.click();
+  s.element("voice-preview").handlers.click();
+  assert.equal(s.voice.running,undefined);
+  assert.equal(s.ai.request.messages.at(-1).content,"Hoy tuve un día difícil.");
+  s.ai.request.delta("Te escucho. ");
+  s.ai.request.delta("¿Quieres contarme qué pasó?");
+  s.ai.request.done();
+  assert.equal(s.element("caption").textContent,"Te escucho. ¿Quieres contarme qué pasó?");
+  assert.match(s.element("status").textContent,/Muestra terminada/);
+  assert.equal(s.element("voice-action").disabled,false);
+});
 test("la voz en línea requiere una elección explícita",()=>{
   const s=setup();
   s.element("toggle").handlers.click();

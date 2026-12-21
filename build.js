@@ -20,6 +20,7 @@ const html = [
   '<p id="prep-description">El modo natural descarga modelos gratuitos de conversación, reconocimiento y voz. La primera descarga puede superar 600 MB. El audio y la conversación se procesan en tu dispositivo.</p>',
   '<div class="panel-actions"><button id="voice-action">Preparar conversación natural</button>',
   '<button id="light-action" class="secondary">Usar modo ligero</button>',
+  '<button id="voice-preview" class="secondary" hidden>Probar voz y respuesta</button>',
   '<button id="realtime-action" class="secondary" hidden>Voz en línea</button></div></section>',
   '<section id="cloud-consent" hidden><p>La voz en línea envía tu audio a OpenAI y utiliza una API de pago. La conversación puede generar cargos.</p>',
   '<div class="panel-actions"><button id="cloud-start">Conectar con OpenAI</button>',
