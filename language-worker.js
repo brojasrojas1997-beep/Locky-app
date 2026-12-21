@@ -26,8 +26,8 @@ async function generate(job) {
       skip_prompt:true, skip_special_tokens:true,
       callback_function: text => send({type:"delta", id:job.id, text})
     });
-    await generator(job.messages, {streamer, stopping_criteria:stop, max_new_tokens:100,
-      do_sample:true, temperature:.7, top_p:.9, repetition_penalty:1.12});
+    await generator(job.messages, {streamer, stopping_criteria:stop, max_new_tokens:64,
+      do_sample:true, temperature:.35, top_p:.85, repetition_penalty:1.08});
     send({type:"done", id:job.id});
   } catch (error) {
     send({type:"generation-error", id:job.id, message:String(error?.message || error)});

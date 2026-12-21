@@ -45,6 +45,7 @@ class LockyLocalSpeaker {
   constructor(options) {
     Object.assign(this,options);
     this.worker=null; this.ready=false; this.token=0; this.serial=0; this.requests=new Map();
+    this.voiceId="es_MX-claude-high";
     this.synthTail=Promise.resolve(); this.playTail=Promise.resolve(); this.buffer=""; this.open=false;
   }
   prepare() {
@@ -54,7 +55,7 @@ class LockyLocalSpeaker {
       this.worker=lockyWorker(window.LOCKY_SPEECH_WORKER);
       this.worker.onmessage=({data})=>{
         if (data.type==="progress") this.onStatus("Preparando voz natural · "+data.progress+" %");
-        if (data.type==="ready") { this.ready=true; this.greeting=data.greeting; this.onReady(); }
+        if (data.type==="ready") { this.ready=true; this.greeting=data.greeting; this.loadedVoice=data.voiceId; this.onReady(); }
         if (data.type==="load-error") { this.dispose(); this.onError("No se pudo preparar la voz natural."); }
         const req=this.requests.get(data.id);
         if (!req) return;
@@ -64,7 +65,7 @@ class LockyLocalSpeaker {
         }
       };
       this.worker.onerror=()=>{ const wasReady=this.ready; this.dispose(); if(!wasReady) this.onError("No se pudo iniciar la voz natural."); };
-      this.worker.postMessage({type:"load"});
+      this.worker.postMessage({type:"load",voiceId:this.voiceId});
     } catch { this.dispose(); this.onError("Este navegador no pudo iniciar la voz natural."); }
   }
   synthesize(text) {
@@ -76,11 +77,20 @@ class LockyLocalSpeaker {
       this.requests.set(id,{resolve,timer}); this.worker.postMessage({type:"speak",id,text});
     });
   }
-  begin() { this.cancel(); this.open=true; }
+  unlock() {
+    try {
+      const Context=window.AudioContext || window.webkitAudioContext;
+      if (!Context) return;
+      if (!this.audioContext || this.audioContext.state==="closed") this.audioContext=new Context();
+      if (this.audioContext.state==="suspended") this.audioContext.resume().catch(()=>{});
+    } catch {}
+  }
+  begin({continuous=false}={}) { this.cancel(); this.open=true; this.continuous=continuous; }
   append(text) {
     if (!this.open) return;
     if (!this.buffer && text==="Hola, soy Locky. ¿Cómo te sientes hoy?") {this.enqueue(text);return;}
     this.buffer+=text;
+    if (this.continuous) return;
     while (true) {
       const end=this.buffer.match(/[.!?…](?:[”"»)]*)\s+/);
       let cut=end ? end.index+end[0].length : 0;
@@ -102,15 +112,37 @@ class LockyLocalSpeaker {
       const blob=await sound; if (token!==this.token) return;
       this.onStart();
       if (blob) {
-        try { await this.playBlob(blob); return; } catch {}
+        try { await this.playBlob(blob,token); return; } catch {}
       }
       if (token===this.token) {
         this.onFallback?.();
-        await this.browserSpeak(text, fn=>{this.stopPlayback=fn;});
+        const ok=await this.browserSpeak(text, fn=>{this.stopPlayback=fn;});
+        if (!ok && token===this.token) this.onPlaybackError?.();
       }
     }).catch(()=>{});
   }
-  playBlob(blob) {
+  async playBlob(blob,token) {
+    const ctx=this.audioContext;
+    if (ctx?.state==="running" && blob?.arrayBuffer) {
+      try {
+        const buffer=await ctx.decodeAudioData(await blob.arrayBuffer());
+        if (token!==this.token) return;
+        await new Promise((resolve,reject)=>{
+          const source=ctx.createBufferSource();source.buffer=buffer;source.connect(ctx.destination);
+          let settled=false;
+          const finish=()=>{if(settled)return;settled=true;source.onended=null;source.disconnect();
+            this.stopPlayback=null;resolve();};
+          this.stopPlayback=()=>{try{source.stop();}catch{}finish();};
+          source.onended=finish;
+          try{source.start();}catch(error){source.onended=null;source.disconnect();this.stopPlayback=null;reject(error);}
+        });
+        return;
+      } catch {}
+    }
+    if (token!==this.token) return;
+    return this.playElement(blob);
+  }
+  playElement(blob) {
     return new Promise((resolve,reject)=>{
       const url=URL.createObjectURL(blob), audio=new Audio(url); let settled=false;
       const finish=err=>{
@@ -137,6 +169,7 @@ class LockyLocalSpeaker {
     this.cancel(); this.worker?.terminate(); this.worker=null; this.ready=false; this.greeting=null;
     for (const req of this.requests.values()) {clearTimeout(req.timer);req.resolve(null);}
     this.requests.clear(); this.synthTail=Promise.resolve();
+    this.audioContext?.close().catch(()=>{});this.audioContext=null;
   }
 }
 window.LockyLocalAI=LockyLocalAI;

@@ -49,3 +49,12 @@ test("las respuestas locales descartan eventos cancelados",async()=>{
   assert.equal(received,"");
   ai.dispose();
 });
+test("la voz continua sintetiza una respuesta breve en una sola pieza",async()=>{
+  const s=setup();let ready,idle;
+  const p=new Promise(r=>ready=r),done=new Promise(r=>idle=r);
+  const speaker=new s.window.LockyLocalSpeaker({onStatus(){},onReady:ready,onError(){},
+    onStart(){},onIdle:idle,browserSpeak:async()=>{}});
+  speaker.prepare();await p;
+  speaker.begin({continuous:true});speaker.append("Te escucho. ");speaker.append("¿Qué pasó?");speaker.finish();
+  await done;assert.equal(s.played.length,1);speaker.dispose();
+});

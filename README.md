@@ -6,7 +6,11 @@ Locky es un compañero de conversación en español. La página ofrece voz local
 
 Abre https://brojasrojas1997-beep.github.io/Locky-app/ y pulsa «Hablar con Locky». Elige «Preparar conversación natural» y, cuando termine la preparación, «Activar micrófono».
 
+Antes de activar el micrófono puedes elegir entre dos voces en español latino y pulsar «Probar voz y respuesta». Si una voz no está disponible, Locky prepara la alternativa. Al cambiar de voz, pulsa «Preparar voz elegida».
+
 La primera preparación descarga Whisper, Qwen y una voz española de Piper. En conjunto pueden superar 600 MB. El navegador conserva los modelos en su almacenamiento cuando está disponible. El procesamiento de la conversación se realiza en el dispositivo. La velocidad depende del equipo.
+
+Las respuestas habituales se adaptan al tema con frases breves. Para otros mensajes, el modelo local intenta responder usando el historial. Las respuestas que no superan una comprobación básica de relevancia se sustituyen por una pregunta de seguimiento. La voz local sigue siendo sintética y puede diferir de una conversación en tiempo real.
 
 El modo ligero usa reconocimiento local, respuestas guiadas y una voz española instalada en el navegador cuando esté disponible. La pantalla muestra la señal del micrófono, la transcripción y la respuesta. Puedes interrumpir a Locky o detener la conversación.
 
@@ -21,6 +25,7 @@ En Windows, «Abrir Locky.cmd» inicia el servidor local si Node.js está instal
 ## Desarrollo
 
 - `app.js` coordina la conversación y la interfaz.
+- `conversation.js` adapta respuestas breves al tema y comprueba la relevancia de respuestas del modelo local.
 - `voice-local.js` captura y segmenta el audio.
 - `asr-worker.js`, `language-worker.js` y `speech-worker.js` ejecutan los modelos locales.
 - `local-ai.js` organiza la generación de respuestas y la reproducción de voz.
@@ -30,3 +35,4 @@ En Windows, «Abrir Locky.cmd» inicia el servidor local si Node.js está instal
 Ejecuta `node build.js` para regenerar las páginas. Las pruebas simuladas se ejecutan con `node --test *.test.js`. Para regenerar la imagen de respaldo, ejecuta primero `node render.js`.
 
 Locky ofrece acompañamiento conversacional y no sustituye la atención de profesionales de salud mental. Las respuestas de los modelos pueden contener errores.
+La detección automática de situaciones de crisis es limitada y requiere evaluación profesional antes de ofrecer la aplicación a personas que necesiten apoyo clínico.

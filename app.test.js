@@ -31,9 +31,11 @@ function setup() {
     stop(){} interrupt(){} async start(){return true;}
   }
   const window={location:{hostname:"example.com"},speechSynthesis:{cancel(){}},addEventListener(){}};
+  const {LockyConversation,lockyRelevant}=require("./conversation.js");
   vm.runInNewContext(fs.readFileSync(__dirname+"/app.js","utf8"),{
     window,document:{getElementById:element},LockyVoice:Voice,LockyLocalAI:AI,
-    LockyLocalSpeaker:Speaker,LockyRealtime:Realtime,setTimeout:()=>1,clearTimeout(){},Date
+    LockyLocalSpeaker:Speaker,LockyRealtime:Realtime,LockyConversation,lockyRelevant,
+    setTimeout:()=>1,clearTimeout(){},Date
   });
   return {element,spoken,get voice(){return voice;},get ai(){return ai;},get speaker(){return speaker;},get remote(){return remote;}};
 }
@@ -44,14 +46,16 @@ test("la conversación usa contexto y muestra la respuesta",async()=>{
   assert.match(s.spoken[0],/Cómo te sientes/);
   s.voice.options.onText("Estoy triste");
   assert.match(s.element("heard").textContent,/Estoy triste/);
-  assert.equal(s.ai.request.messages.at(-1).content,"Estoy triste");
-  s.ai.request.delta("Te escucho. ");
-  s.ai.request.delta("¿Qué pasó hoy?");
+  assert.match(s.element("caption").textContent,/pesando|difícil|momento/);
+  s.voice.options.onText("Estoy pintando una acuarela");
+  assert.equal(s.ai.request.messages.at(-1).content,"Estoy pintando una acuarela");
+  s.ai.request.delta("Una acuarela suena bonita. ");
+  s.ai.request.delta("¿Qué estás pintando?");
   s.ai.request.done();
-  assert.equal(s.element("caption").textContent,"Te escucho. ¿Qué pasó hoy?");
-  s.voice.options.onText("Tuve un día difícil");
+  assert.equal(s.element("caption").textContent,"Una acuarela suena bonita. ¿Qué estás pintando?");
+  s.voice.options.onText("La acuarela lleva azul");
   assert.equal(s.ai.request.messages.at(-2).role,"assistant");
-  assert.equal(s.ai.request.messages.at(-1).content,"Tuve un día difícil");
+  assert.equal(s.ai.request.messages.at(-1).content,"La acuarela lleva azul");
 });
 test("una señal de crisis usa la respuesta de apoyo",async()=>{
   const s=setup();
@@ -65,11 +69,8 @@ test("la muestra genera y reproduce una respuesta sin activar el micrófono",()=
   s.element("toggle").handlers.click();
   s.element("voice-preview").handlers.click();
   assert.equal(s.voice.running,undefined);
-  assert.equal(s.ai.request.messages.at(-1).content,"Hoy tuve un día difícil.");
-  s.ai.request.delta("Te escucho. ");
-  s.ai.request.delta("¿Quieres contarme qué pasó?");
-  s.ai.request.done();
-  assert.equal(s.element("caption").textContent,"Te escucho. ¿Quieres contarme qué pasó?");
+  assert.equal(s.ai.request,undefined);
+  assert.match(s.element("caption").textContent,/¿Qué fue|¿Qué es|¿Por dónde/);
   assert.match(s.element("status").textContent,/Muestra terminada/);
   assert.equal(s.element("voice-action").disabled,false);
 });

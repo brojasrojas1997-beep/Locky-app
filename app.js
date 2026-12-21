@@ -4,8 +4,14 @@ const normalize = text => text.toLowerCase().normalize("NFD").replace(/[\u0300-\
 let active = false, speaking = false, panelOpen = false, topic = "mood", turn = 0;
 let watchdog = null, breathTimer = null, micCheck = null, ignoreUntil = 0, browserStop=null;
 let mode="natural", preparing=false, speechFallback=false;
-let thinking=false, previewing=false, lastSpeech=0, conversationHistory=[], remoteReply="", remoteResponse=null;
-const instructions = `Eres Locky, un compañero de conversación de apoyo en español. Habla con calidez y naturalidad, con frases breves y variadas. Escucha el contexto de la conversación y responde a lo que la persona acaba de decir. Haz como máximo una pregunta sencilla por turno. No te presentes como humano ni como terapeuta. No diagnostiques ni indiques tratamientos o medicamentos. Si hay peligro inmediato, anima a contactar emergencias y a una persona de confianza. Respeta que la persona pueda querer una pausa. Evita listas, markdown y discursos largos.`;
+let thinking=false, previewing=false, playbackFailed=false, lastSpeech=0, conversationHistory=[], remoteReply="", remoteResponse=null;
+const instructions = `Eres Locky, un compañero de conversación en español. Responde al último mensaje con una o dos frases cálidas y sencillas. Conserva el tema. Haz como máximo una pregunta. No diagnostiques ni recomiendes medicamentos. No digas que eres humano o terapeuta. Evita listas.`;
+const crisisPattern=/suicid|matarme|hacerme dano|quitarme la vida|no quiero vivir|autolesion|quiero morir|me quiero morir|quitarme de en medio/;
+const conversation=new LockyConversation();
+function remember(user,reply) {
+  conversationHistory.push({role:"user",content:user.slice(0,1200)},{role:"assistant",content:reply});
+  conversationHistory=conversationHistory.slice(-12);
+}
 function display(label, mode = "") {
   el("status").textContent = label;
   el("stage").className = "stage" + (mode ? " " + mode : "");
@@ -44,22 +50,27 @@ function browserSpeak(text, registerStop) {
 const ai=new LockyLocalAI({
   onStatus: text=>{if(preparing) display(text);},
   onReady: ()=>checkPrepared(),
-  onError: text=>{preparing=false;el("voice-action").disabled=false;
+  onError: text=>{preparing=false;el("voice-choice").disabled=false;el("voice-action").disabled=false;
     el("voice-action").textContent="Reintentar modo natural";display(text+" Puedes usar el modo ligero.");}
 });
 const speaker=new LockyLocalSpeaker({
   onStatus: text=>{if(preparing) display(text);},
-  onReady: ()=>checkPrepared(),
+  onReady: ()=>{
+    if (speaker.loadedVoice) {el("voice-choice").value=speaker.loadedVoice;speaker.voiceId=speaker.loadedVoice;}
+    checkPrepared();
+  },
   onError: ()=>{speechFallback=true;checkPrepared();},
   onStart: ()=>{if(!speaking)lastSpeech=Date.now();speaking=true;thinking=false;
     el("interrupt").hidden=false;display("Locky está hablando", "speaking");},
+  onPlaybackError: ()=>{playbackFailed=true;},
   onIdle: ()=>{speaking=false;thinking=false;ignoreUntil=Date.now()+650;
     el("interrupt").hidden=true;el("replay").hidden=false;
     if (previewing) {
       previewing=false;el("voice-action").disabled=false;el("voice-preview").disabled=false;
-      el("replay").hidden=true;display("Muestra terminada. Puedes activar el micrófono.");return;
+      el("replay").hidden=true;
+      display(playbackFailed ? "No se pudo reproducir la muestra. Intenta probarla otra vez." : "Muestra terminada. Puedes activar el micrófono.");return;
     }
-    display("Te escucho", "listening");},
+    display(playbackFailed ? "No se pudo reproducir la voz. Pulsa Oír respuesta para intentarlo otra vez." : "Te escucho", "listening");},
   onFallback: ()=>{el("voice-engine").textContent="Voz del navegador · conversación local";},
   browserSpeak
 });
@@ -90,6 +101,7 @@ function checkPrepared() {
   if (!preparing || !panelOpen) return;
   if (voice.ready && (mode==="light" || (ai.ready && (speaker.ready || speechFallback)))) {
     preparing=false; el("voice-action").disabled=false;
+    el("voice-choice").disabled=false;
     el("voice-action").textContent="Activar micrófono";
     el("voice-preview").hidden=mode!=="natural";
     display(speechFallback && mode==="natural" ? "Conversación preparada. Se usará la voz del navegador." : "Conversación preparada.");
@@ -97,6 +109,9 @@ function checkPrepared() {
 }
 function prepareConversation(selected) {
   mode=selected; preparing=true; speechFallback=false;
+  el("voice-choice-label").hidden=mode==="light";
+  el("voice-choice").disabled=true;
+  if (mode==="natural") speaker.voiceId=el("voice-choice").value || "es_MX-claude-high";
   el("voice-action").disabled=true; display("Preparando conversación…");
   if (mode==="light") {ai.dispose();speaker.dispose();}
   if (!voice.ready) voice.prepare();
@@ -140,6 +155,7 @@ const voice = new LockyVoice({
   },
   onError: message => {
     active = false; speaking = false; thinking=false; preparing=false; turn++; clearTimeout(watchdog); clearTimeout(micCheck);
+    el("voice-choice").disabled=false;
     ai.dispose(); speaker.dispose();
     if (synth) synth.cancel();
     el("voice-panel").hidden = false; panelOpen = true;
@@ -156,7 +172,7 @@ function stop() {
   active = false; speaking = false; thinking=false; previewing=false; panelOpen = false; turn++;
   realtime.stop();
   if (preparing) {ai.dispose();speaker.dispose();} else {ai.cancel();speaker.cancel();}
-  preparing=false; conversationHistory=[];remoteReply="";remoteResponse=null;
+  preparing=false; conversationHistory=[];conversation.reset();remoteReply="";remoteResponse=null;
   clearTimeout(watchdog); clearTimeout(breathTimer); clearTimeout(micCheck);
   voice.stop(); voice.cancelLoad();
   browserStop?.();browserStop=null;
@@ -170,14 +186,15 @@ function stop() {
   el("interrupt").hidden=true; el("voice-engine").hidden=true;
   el("cloud-consent").hidden=true;el("audio-resume").hidden=true;
   el("voice-preview").hidden=true;el("voice-preview").disabled=false;
+  el("voice-choice").disabled=false;
   display("Toca para conversar");
 }
 function speak(text) {
   if (mode!=="natural") { speakBrowser(text); return; }
-  ++turn; thinking=true; speaking=false;
+  ++turn; thinking=true; speaking=false;playbackFailed=false;
   el("caption").textContent=text; el("caption").className="caption-visible";
   el("interrupt").hidden=false; display("Preparando voz…", "thinking");
-  speaker.begin(); speaker.append(text); speaker.finish();
+  speaker.begin({continuous:true}); speaker.append(text); speaker.finish();
 }
 function speakBrowser(text) {
   browserStop?.();browserStop=null;
@@ -210,28 +227,30 @@ function interruptConversation(automatic=false) {
 function handleUser(text) {
   const t=normalize(text.trim());
   if (!t) return;
-  if (mode!=="natural" || !ai.ready || /^(para|pausa|detente|silencio|adios|parar|repite|repetir|otra vez)$/.test(t)
-      || /suicid|matarme|hacerme dano|quitarme la vida|no quiero vivir|autolesion/.test(t)) {
+  if (/^(para|pausa|detente|silencio|adios|parar|repite|repetir|otra vez)$/.test(t)
+      || crisisPattern.test(t) || /respirar|respiracion/.test(t)
+      || (topic==="offer" && /^(si|vale|claro|quiero|ok)$/.test(t))) {
     respond(text); return;
   }
+  const guided=conversation.tryReply(text);
+  if (guided) {remember(text,guided);topic="detail";speak(guided);return;}
+  if (mode!=="natural" || !ai.ready) {
+    const reply=conversation.fallback();remember(text,reply);speak(reply);return;
+  }
   const id=++turn; let reply="";
-  conversationHistory.push({role:"user",content:text.slice(0,1200)});
-  conversationHistory=conversationHistory.slice(-10);
-  thinking=true; speaking=false; speaker.begin();
+  thinking=true; speaking=false;
   el("caption").textContent=""; el("caption").className="caption-visible";
   el("interrupt").hidden=false; display("Locky está pensando", "thinking");
-  ai.generate([{role:"system",content:instructions},...conversationHistory], chunk=>{
+  ai.generate([{role:"system",content:instructions},...conversationHistory,{role:"user",content:text.slice(0,1200)}], chunk=>{
     if (id!==turn || !active) return;
-    const clean=chunk.replace(/[*_`#]/g,""); reply+=clean;
-    el("caption").textContent=reply; speaker.append(clean);
+    reply+=chunk.replace(/[*_`#]/g,"");
   },()=>{
     if (id!==turn || !active) return;
-    if (!reply.trim()) {speaker.cancel();thinking=false;respond(text);return;}
-    conversationHistory.push({role:"assistant",content:reply.trim()}); speaker.finish();
+    const final=lockyRelevant(text,reply) ? reply.trim() : conversation.fallback();
+    remember(text,final);thinking=false;speak(final);
   },()=>{
     if (id!==turn || !active) return;
-    speaker.cancel(); thinking=false; display("La conversación local falló. Usando respuestas guiadas.");
-    mode="light"; respond(text);
+    thinking=false;const final=conversation.fallback();remember(text,final);speak(final);
   });
 }
 function respond(raw) {
@@ -239,7 +258,7 @@ function respond(raw) {
   if (!t) return;
   if (/^(para|pausa|detente|silencio|adios|parar)$/.test(t)) { stop(); return; }
   if (/^(repite|repetir|otra vez)$/.test(t)) { speak(el("caption").textContent); return; }
-  if (/suicid|matarme|hacerme dano|quitarme la vida|no quiero vivir|autolesion/.test(t)) {
+  if (crisisPattern.test(t)) {
     topic = "support";
     speak("Siento que estés pasando por esto. Si estás en peligro inmediato, llama a emergencias de tu país o acude a urgencias. Si puedes, contacta ahora a alguien de confianza. ¿Puedes estar con alguien?"); return;
   }
@@ -291,13 +310,23 @@ el("toggle").addEventListener("click", () => {
   const ready=voice.ready && ai.ready && speaker.ready;
   el("voice-action").textContent = ready ? "Activar micrófono" : "Preparar conversación natural";
   el("light-action").hidden=false;
-  el("voice-preview").hidden=true;
+  el("voice-choice-label").hidden=false;el("voice-choice").disabled=false;
+  el("voice-preview").hidden=!ready;
   el("toggle-label").textContent = "Cerrar preparación";
   display("Elige cómo quieres conversar.");
+});
+el("voice-choice").addEventListener("change",()=>{
+  if (preparing || active || previewing) return;
+  speaker.dispose();speechFallback=false;
+  speaker.voiceId=el("voice-choice").value;
+  el("voice-preview").hidden=true;el("voice-action").disabled=false;
+  el("voice-action").textContent=voice.ready && ai.ready ? "Preparar voz elegida" : "Preparar conversación natural";
+  display("Voz elegida. Pulsa para prepararla.");
 });
 el("voice-action").addEventListener("click", async () => {
   const ready=voice.ready && (mode==="light" || (ai.ready && (speaker.ready || speechFallback)));
   if (!ready) { prepareConversation(mode); return; }
+  speaker.unlock?.();
   el("voice-action").disabled = true;
   const ok = await voice.start();
   if (!ok) { el("voice-action").disabled = false; return; }
@@ -326,22 +355,15 @@ el("light-action").addEventListener("click",()=>{
 });
 el("voice-preview").addEventListener("click",()=>{
   if (!ai.ready || previewing || active) return;
-  previewing=true;thinking=true;speaking=false;
-  const id=++turn;
+  speaker.unlock?.();
+  previewing=true;thinking=true;speaking=false;playbackFailed=false;
+  ++turn;
   el("voice-action").disabled=true;el("voice-preview").disabled=true;
-  el("interrupt").hidden=false;el("caption").textContent="";el("caption").className="caption-visible";
-  display("Generando una muestra…","thinking");speaker.begin();
-  const failed=()=>{
-    if (id!==turn) return;
-    speaker.cancel();previewing=false;thinking=false;speaking=false;
-    el("voice-action").disabled=false;el("voice-preview").disabled=false;el("interrupt").hidden=true;
-    display("No se pudo generar la muestra. Puedes iniciar la conversación.");
-  };
-  ai.generate([{role:"system",content:instructions},{role:"user",content:"Hoy tuve un día difícil."}],chunk=>{
-    if (id!==turn) return;
-    const clean=chunk.replace(/[*_`#]/g,"");
-    el("caption").textContent+=clean;speaker.append(clean);
-  },()=>{if(id===turn) {if(el("caption").textContent.trim()) speaker.finish();else failed();}},failed);
+  el("interrupt").hidden=false;
+  const sample=new LockyConversation().tryReply("Hoy tuve un día difícil.");
+  el("caption").textContent=sample;el("caption").className="caption-visible";
+  display("Preparando una muestra…","thinking");
+  speaker.begin({continuous:true});speaker.append(sample);speaker.finish();
 });
 el("realtime-action").addEventListener("click",()=>{
   if (previewing) interruptConversation();
@@ -370,7 +392,7 @@ el("send-phrase").addEventListener("click", () => {
   if (!active || speaking || voice.processing) return;
   if (!voice.flush()) display("No recibí suficiente sonido. Acércate al micrófono e intenta de nuevo.");
 });
-el("replay").addEventListener("click", () => { if(active) speak(el("caption").textContent); });
+el("replay").addEventListener("click", () => { if(active) {speaker.unlock?.();speak(el("caption").textContent);} });
 el("text-form").addEventListener("submit", event => {
   event.preventDefault();
   const value=el("text-input").value.trim(); if(!value) return;

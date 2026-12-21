@@ -18,6 +18,7 @@ const html = [
   '<p id="notice">Un compañero de voz para conversar con calma.</p>',
   '<section id="voice-panel" hidden aria-label="Preparar voz en el dispositivo">',
   '<p id="prep-description">El modo natural descarga modelos gratuitos de conversación, reconocimiento y voz. La primera descarga puede superar 600 MB. El audio y la conversación se procesan en tu dispositivo.</p>',
+  '<label id="voice-choice-label" for="voice-choice">Voz de Locky <select id="voice-choice"><option value="es_MX-claude-high">Español latino · voz 1</option><option value="es_MX-ald-medium">Español latino · voz 2</option></select></label>',
   '<div class="panel-actions"><button id="voice-action">Preparar conversación natural</button>',
   '<button id="light-action" class="secondary">Usar modo ligero</button>',
   '<button id="voice-preview" class="secondary" hidden>Probar voz y respuesta</button>',
@@ -46,6 +47,7 @@ const html = [
   '<script>window.LOCKY_LANGUAGE_WORKER = ' + JSON.stringify(read("language-worker.js")) + ';</script>',
   '<script>window.LOCKY_SPEECH_WORKER = ' + JSON.stringify(read("speech-worker.js")) + ';</script>',
   '<script>' + read("voice-local.js") + '</script>',
+  '<script>' + read("conversation.js") + '</script>',
   '<script>' + read("local-ai.js") + '</script>',
   '<script>' + read("realtime.js") + '</script>',
   '<script>' + read("app.js") + '</script></body></html>'
